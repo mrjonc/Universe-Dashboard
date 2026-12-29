@@ -948,6 +948,20 @@ export default function Calendar() {
                       )}
                       <button
                         type="button"
+                        className={styles.mobileMenuBtn}
+                        aria-label={`Open options for day ${dayNumber}`}
+                        aria-expanded={mobileMenuDay === dayNumber}
+                        onClick={() => {
+                          setSelectedDay(dayNumber);
+                          setMobileMenuDay((current) =>
+                            current === dayNumber ? null : dayNumber,
+                          );
+                        }}
+                      >
+                        <BsThreeDotsVertical aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
                         className={styles.headerAddBtn}
                         aria-label={`Add another show on day ${dayNumber}`}
                         title="Add another show"
@@ -1070,23 +1084,6 @@ export default function Calendar() {
                     aria-label={`Add show on day ${dayNumber}`}
                   >
                     <TiPlus />
-                  </button>
-                )}
-
-                {dayShows.length > 0 && (
-                  <button
-                    type="button"
-                    className={styles.mobileMenuBtn}
-                    aria-label={`Open options for day ${dayNumber}`}
-                    aria-expanded={mobileMenuDay === dayNumber}
-                    onClick={() => {
-                      setSelectedDay(dayNumber);
-                      setMobileMenuDay((current) =>
-                        current === dayNumber ? null : dayNumber,
-                      );
-                    }}
-                  >
-                    <BsThreeDotsVertical aria-hidden="true" />
                   </button>
                 )}
               </div>
