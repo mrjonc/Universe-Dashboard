@@ -73,14 +73,14 @@ export default function DayShowsModal({
                         className={styles.btnView}
                         onClick={() => onOpenView(show)}
                       >
-                        View
+                        View card
                       </button>
                       <button
                         type="button"
                         className={styles.secondaryActionBtn}
                         onClick={() => onOpenBooking(show)}
                       >
-                        Edit
+                        Edit card
                       </button>
                     </>
                   ) : (
@@ -89,7 +89,7 @@ export default function DayShowsModal({
                       className={styles.btnPrimary}
                       onClick={() => onOpenBooking(show)}
                     >
-                      Book
+                      Book card
                     </button>
                   )}
                   <button
@@ -114,7 +114,7 @@ export default function DayShowsModal({
           Close
         </button>
         <button type="button" onClick={onAddShow} className={styles.btnPrimary}>
-          + Add another show
+          {shows.length > 0 ? "+ Add another show" : "+ Add show"}
         </button>
       </div>
     </AccessibleDialog>

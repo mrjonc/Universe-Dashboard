@@ -10,6 +10,7 @@ export default function AddShowModal({
   setNewMatchesCount,
   onClose,
   onCreate,
+  onOpenCreateEvent,
 }) {
   const selectedBrandId = newBrandId || brands[0]?.id || null;
 
@@ -34,7 +35,19 @@ export default function AddShowModal({
       <h3 id="add-show-title">Add a show — day {selectedDay}</h3>
 
       <form onSubmit={handleCreate}>
-        <label htmlFor="show-event">Event:</label>
+        <div className={styles.fieldHeaderRow}>
+          <label htmlFor="show-event">Event:</label>
+          {onOpenCreateEvent && (
+            <button
+              type="button"
+              className={styles.inlineLinkBtn}
+              onClick={onOpenCreateEvent}
+            >
+              + Create new event
+            </button>
+          )}
+        </div>
+
         <select
           id="show-event"
           value={selectedBrandId || ""}
@@ -67,7 +80,11 @@ export default function AddShowModal({
           <button type="button" onClick={onClose} className={styles.btnCancel}>
             Cancel
           </button>
-          <button type="submit" disabled={!selectedBrandId}>
+          <button
+            type="submit"
+            disabled={!selectedBrandId}
+            className={styles.btnPrimary}
+          >
             Create show
           </button>
         </div>

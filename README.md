@@ -61,3 +61,11 @@ in Supabase to enable:
 - Marking shows as completed (`shows.is_completed`) and scheduling multiple shows on the same day per user
 - Saving match managers (`matches.managers`) and match winners (`matches.winner_team`, `matches.winner_ids`)
 - Per-user championship reign history (`championship_reigns`) with automatic Universe 28-day calendar duration calculation and Row Level Security
+
+## Custom user-owned events
+
+Apply
+[`supabase/migrations/20261229010000_user_owned_events.sql`](./supabase/migrations/20261229010000_user_owned_events.sql)
+in Supabase so each signed-in user can create, edit, and delete their own custom
+events (`events.user_id`) while default global events (`user_id IS NULL`) stay
+shared and read-only.

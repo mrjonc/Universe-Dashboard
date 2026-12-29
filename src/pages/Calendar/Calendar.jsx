@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { BsThreeDotsVertical } from "react-icons/bs";
 import { TiPlus } from "react-icons/ti";
 import { IoIosArrowBack, IoIosArrowForward } from "react-icons/io";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
@@ -11,6 +12,7 @@ import {
 import AddShowModal from "./AddShowModal.jsx";
 import BookingModal from "./BookingModal.jsx";
 import DayShowsModal from "./DayShowsModal.jsx";
+import ManageEventsModal from "./ManageEventsModal.jsx";
 import ViewCardModal from "./ViewCardModal.jsx";
 import {
   CALENDAR_DAYS,
@@ -88,9 +90,13 @@ export default function Calendar() {
   const [loadError, setLoadError] = useState("");
 
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showManageEventsModal, setShowManageEventsModal] = useState(false);
+  const [returnToAddShowAfterEvent, setReturnToAddShowAfterEvent] =
+    useState(false);
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
   const [dayShowsModalDay, setDayShowsModalDay] = useState(null);
+  const [mobileMenuDay, setMobileMenuDay] = useState(null);
   const [activeShow, setActiveShow] = useState(null);
   const [updatingShowStatus, setUpdatingShowStatus] = useState(false);
 
@@ -129,7 +135,10 @@ export default function Calendar() {
     try {
       const [showsRes, eventsRes, wrestlersRes] = await Promise.all([
         supabase.from("shows").select("*").eq("user_id", user.id),
-        supabase.from("events").select("*"),
+        supabase
+          .from("events")
+          .select("*")
+          .or(`user_id.is.null,user_id.eq.${user.id}`),
         supabase
           .from("user_superstars")
           .select("id, superstar_id, name, image_url")
@@ -171,6 +180,15 @@ export default function Calendar() {
     fetchInitialData();
   }, [fetchInitialData]);
 
+  useEffect(() => {
+    if (mobileMenuDay === null) return;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setMobileMenuDay(null);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [mobileMenuDay]);
+
   const prevMonth = () => {
     if (currentMonthIndex > 0) {
       setCurrentMonthIndex((month) => month - 1);
@@ -180,6 +198,7 @@ export default function Calendar() {
     }
     setSelectedDay(null);
     setDayShowsModalDay(null);
+    setMobileMenuDay(null);
   };
 
   const nextMonth = () => {
@@ -191,6 +210,87 @@ export default function Calendar() {
     }
     setSelectedDay(null);
     setDayShowsModalDay(null);
+    setMobileMenuDay(null);
+  };
+
+  const handleCreateEvent = async (payload) => {
+    if (!user) throw new Error("You must be signed in to create an event.");
+
+    const { data, error } = await supabase
+      .from("events")
+      .insert([
+        {
+          event_name: payload.event_name,
+          image_url: payload.image_url,
+          user_id: user.id,
+        },
+      ])
+      .select("*")
+      .single();
+
+    if (error) throw error;
+
+    setBrands((prev) => [...prev, data]);
+    setNewBrandId(String(data.id));
+    return data;
+  };
+
+  const handleUpdateEvent = async (eventId, payload) => {
+    if (!user) throw new Error("You must be signed in to update an event.");
+
+    const { data, error } = await supabase
+      .from("events")
+      .update({
+        event_name: payload.event_name,
+        image_url: payload.image_url,
+      })
+      .eq("id", eventId)
+      .eq("user_id", user.id)
+      .select("*")
+      .single();
+
+    if (error) throw error;
+
+    setBrands((prev) =>
+      prev.map((item) => (String(item.id) === String(eventId) ? data : item)),
+    );
+    setShows((prev) =>
+      prev.map((show) =>
+        String(show.brand_id || show.event_id) === String(eventId)
+          ? { ...show, events: data }
+          : show,
+      ),
+    );
+    return data;
+  };
+
+  const handleDeleteEvent = async (eventId) => {
+    if (!user) throw new Error("You must be signed in to delete an event.");
+
+    const usedInShows = shows.some(
+      (show) => String(show.brand_id || show.event_id) === String(eventId),
+    );
+    if (usedInShows) {
+      throw new Error(
+        "This event is currently used by scheduled shows. Delete those shows first.",
+      );
+    }
+
+    const { error } = await supabase
+      .from("events")
+      .delete()
+      .eq("id", eventId)
+      .eq("user_id", user.id);
+
+    if (error) throw error;
+
+    setBrands((prev) => {
+      const next = prev.filter((item) => String(item.id) !== String(eventId));
+      if (String(newBrandId) === String(eventId)) {
+        setNewBrandId(next[0]?.id ? String(next[0].id) : "");
+      }
+      return next;
+    });
   };
 
   const handleOpenAddModal = (dayNumber) => {
@@ -277,6 +377,7 @@ export default function Calendar() {
     setWrestlers(formatWrestlers(rosterWrestlers || []));
     setActiveShow(show);
     setDayShowsModalDay(null);
+    setMobileMenuDay(null);
 
     let nextMatches = createDefaultMatches(show.matches_count);
     let nextSegments = [createEmptySegment(1, "Open Promo")];
@@ -703,6 +804,7 @@ export default function Calendar() {
     if (!user) return;
     setActiveShow(show);
     setDayShowsModalDay(null);
+    setMobileMenuDay(null);
 
     try {
       const { matches, segments } = await fetchShowCard(show.id, user.id);
@@ -733,6 +835,18 @@ export default function Calendar() {
       )
     : [];
 
+  const mobileMenuShows = mobileMenuDay
+    ? shows.filter(
+        (show) =>
+          show.date ===
+          formatDateKey(currentYear, currentMonthIndex, mobileMenuDay),
+      )
+    : [];
+
+  const customEvents = brands.filter(
+    (eventItem) => user && String(eventItem.user_id) === String(user.id),
+  );
+
   return (
     <>
       <section
@@ -753,9 +867,21 @@ export default function Calendar() {
           >
             <IoIosArrowBack />
           </button>
-          <h1 id="calendar-title" aria-live="polite">
-            {MONTHS[currentMonthIndex]} {currentYear}
-          </h1>
+          <div className={styles.calendarTitleGroup}>
+            <h1 id="calendar-title" aria-live="polite">
+              {MONTHS[currentMonthIndex]} {currentYear}
+            </h1>
+            <button
+              type="button"
+              className={styles.manageEventsBtn}
+              onClick={() => {
+                setReturnToAddShowAfterEvent(false);
+                setShowManageEventsModal(true);
+              }}
+            >
+              + Custom events
+            </button>
+          </div>
           <button type="button" onClick={nextMonth} aria-label="Next month">
             <IoIosArrowForward />
           </button>
@@ -804,12 +930,7 @@ export default function Calendar() {
                     className={styles.selectDay}
                     aria-label={`Select day ${dayNumber} of ${MONTHS[currentMonthIndex]}`}
                     aria-pressed={isSelected}
-                    onClick={() => {
-                      setSelectedDay(dayNumber);
-                      if (dayShows.length > 1) {
-                        setDayShowsModalDay(dayNumber);
-                      }
-                    }}
+                    onClick={() => setSelectedDay(dayNumber)}
                   >
                     {dayNumber}
                   </button>
@@ -871,7 +992,9 @@ export default function Calendar() {
                     </small>
 
                     {singleShow.is_booked ? (
-                      <div className={styles.actionGroup}>
+                      <div
+                        className={`${styles.actionGroup} ${styles.desktopOnly}`}
+                      >
                         <button
                           type="button"
                           className={`${styles.actionBtn} ${styles.viewBtn}`}
@@ -890,7 +1013,7 @@ export default function Calendar() {
                     ) : (
                       <button
                         type="button"
-                        className={styles.actionBtn}
+                        className={`${styles.actionBtn} ${styles.desktopOnly}`}
                         onClick={() => handleOpenBookingModal(singleShow)}
                       >
                         Book
@@ -930,7 +1053,7 @@ export default function Calendar() {
 
                     <button
                       type="button"
-                      className={`${styles.actionBtn} ${styles.viewBtn}`}
+                      className={`${styles.actionBtn} ${styles.viewBtn} ${styles.desktopOnly}`}
                       onClick={() => {
                         setSelectedDay(dayNumber);
                         setDayShowsModalDay(dayNumber);
@@ -947,6 +1070,23 @@ export default function Calendar() {
                     aria-label={`Add show on day ${dayNumber}`}
                   >
                     <TiPlus />
+                  </button>
+                )}
+
+                {dayShows.length > 0 && (
+                  <button
+                    type="button"
+                    className={styles.mobileMenuBtn}
+                    aria-label={`Open options for day ${dayNumber}`}
+                    aria-expanded={mobileMenuDay === dayNumber}
+                    onClick={() => {
+                      setSelectedDay(dayNumber);
+                      setMobileMenuDay((current) =>
+                        current === dayNumber ? null : dayNumber,
+                      );
+                    }}
+                  >
+                    <BsThreeDotsVertical aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -967,6 +1107,89 @@ export default function Calendar() {
           </div>
         )}
       </section>
+
+      {mobileMenuDay !== null && mobileMenuShows.length > 0 && (
+        <div
+          className={styles.mobileSheetBackdrop}
+          onClick={() => setMobileMenuDay(null)}
+        >
+          <div
+            className={styles.mobileSheet}
+            role="region"
+            aria-label={`Options for day ${mobileMenuDay}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className={styles.mobileSheetHandle} aria-hidden="true" />
+            <div className={styles.mobileSheetTitle}>
+              {mobileMenuDay} {MONTHS[currentMonthIndex]} {currentYear}
+            </div>
+
+            {mobileMenuShows.map((show) => {
+              const eventName =
+                show.events?.event_name || show.events?.name || "Show";
+
+              return (
+                <div key={show.id} className={styles.mobileSheetGroup}>
+                  <span className={styles.mobileSheetShowLabel}>
+                    {eventName}
+                    {show.is_completed ? " · ✓" : ""}
+                  </span>
+                  <div className={styles.mobileSheetActions}>
+                    {show.is_booked ? (
+                      <>
+                        <button
+                          type="button"
+                          className={`${styles.mobileSheetBtn} ${styles.mobileSheetBtnView}`}
+                          onClick={() => handleOpenViewModal(show)}
+                        >
+                          View card
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.mobileSheetBtn}
+                          onClick={() => handleOpenBookingModal(show)}
+                        >
+                          Edit card
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`${styles.mobileSheetBtn} ${styles.mobileSheetBtnPrimary}`}
+                        onClick={() => handleOpenBookingModal(show)}
+                      >
+                        Book card
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={`${styles.mobileSheetBtn} ${styles.mobileSheetBtnDanger}`}
+                      onClick={() => {
+                        setMobileMenuDay(null);
+                        handleDeleteShow(show.id);
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+
+            <button
+              type="button"
+              className={`${styles.mobileSheetBtn} ${styles.mobileSheetAddBtn}`}
+              onClick={() => {
+                const targetDay = mobileMenuDay;
+                setMobileMenuDay(null);
+                handleOpenAddModal(targetDay);
+              }}
+            >
+              + Add show
+            </button>
+          </div>
+        </div>
+      )}
 
       {dayShowsModalDay !== null && (
         <DayShowsModal
@@ -996,6 +1219,28 @@ export default function Calendar() {
           setNewMatchesCount={setNewMatchesCount}
           onClose={() => setShowAddModal(false)}
           onCreate={handleCreateShow}
+          onOpenCreateEvent={() => {
+            setShowAddModal(false);
+            setReturnToAddShowAfterEvent(true);
+            setShowManageEventsModal(true);
+          }}
+        />
+      )}
+
+      {showManageEventsModal && (
+        <ManageEventsModal
+          customEvents={customEvents}
+          closeAfterCreate={returnToAddShowAfterEvent}
+          onClose={() => {
+            setShowManageEventsModal(false);
+            if (returnToAddShowAfterEvent) {
+              setReturnToAddShowAfterEvent(false);
+              setShowAddModal(true);
+            }
+          }}
+          onCreateEvent={handleCreateEvent}
+          onUpdateEvent={handleUpdateEvent}
+          onDeleteEvent={handleDeleteEvent}
         />
       )}
 

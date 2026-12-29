@@ -39,6 +39,13 @@
   padding: 0 0.25rem;
 }
 
+.calendarTitleGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 .calendarHeader h1 {
   font-size: 2rem;
   margin: 0;
@@ -47,7 +54,28 @@
   text-shadow: 0 0 16px rgba(229, 25, 45, 0.55);
 }
 
-.calendarHeader button {
+.manageEventsBtn {
+  width: auto !important;
+  height: auto !important;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+
+.manageEventsBtn:hover {
+  background: rgba(229, 25, 45, 0.2);
+  border-color: rgba(229, 25, 45, 0.55);
+  color: #fff;
+}
+
+.calendarHeader > button {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--border-subtle);
   border-radius: 999px;
@@ -61,7 +89,7 @@
   justify-content: center;
 }
 
-.calendarHeader button:hover {
+.calendarHeader > button:hover {
   background: linear-gradient(135deg, var(--accent), #be1222);
   border-color: var(--accent);
   box-shadow: 0 0 14px var(--accent-glow);
@@ -348,6 +376,132 @@
   transform: scale(1.1);
 }
 
+.mobileMenuBtn {
+  display: none;
+  position: absolute;
+  right: 1px;
+  bottom: 2px;
+  z-index: 2;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.78rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mobileMenuBtn:hover {
+  color: #fff;
+}
+
+/* Lightweight slide-up options tray on mobile */
+.mobileSheetBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.mobileSheet {
+  width: 100%;
+  max-width: 480px;
+  background: #1b1719;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px 16px 0 0;
+  padding: 0.65rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.65);
+  font-family: system-ui, -apple-system, sans-serif;
+  animation: slideUpSheet 0.18s ease-out;
+}
+
+@keyframes slideUpSheet {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.mobileSheetHandle {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  margin: 0 auto 0.1rem;
+}
+
+.mobileSheetTitle {
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.mobileSheetGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.mobileSheetShowLabel {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.mobileSheetActions {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.mobileSheetBtn {
+  flex: 1;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: #2a2527;
+  color: #fff;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mobileSheetBtnView {
+  background: linear-gradient(135deg, var(--secondary), #1d4ed8);
+  border-color: transparent;
+}
+
+.mobileSheetBtnPrimary {
+  background: linear-gradient(135deg, var(--accent), #be1222);
+  border-color: transparent;
+}
+
+.mobileSheetBtnDanger {
+  flex: 0 0 auto;
+  background: rgba(220, 38, 38, 0.14);
+  border-color: rgba(239, 68, 68, 0.38);
+  color: #fca5a5;
+}
+
+.mobileSheetAddBtn {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px dashed rgba(255, 255, 255, 0.24);
+  color: var(--text-secondary);
+}
+
 /* Selected-day details in the footer */
 .selectedInfo {
   margin-top: 1rem;
@@ -358,7 +512,7 @@
 }
 
 /* Mobile responsiveness */
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .calendarContainer {
     padding: 0.65rem;
     margin: 0.5rem auto 1.25rem;
@@ -369,10 +523,15 @@
     font-size: 1.2rem;
   }
 
-  .calendarHeader button {
+  .calendarHeader > button {
     width: 32px;
     height: 32px;
     font-size: 0.9rem;
+  }
+
+  .manageEventsBtn {
+    font-size: 0.68rem;
+    padding: 0.24rem 0.65rem;
   }
 
   .calendarWeekdays {
@@ -380,12 +539,13 @@
   }
 
   .calendarDays {
-    gap: 3px;
+    gap: 4px;
   }
 
   .dayCell {
-    padding: 3px;
+    padding: 4px;
     border-radius: 0.45rem;
+    min-height: 60px;
   }
 
   .dayHeader {
@@ -393,65 +553,55 @@
   }
 
   .selectDay {
-    min-width: 1.05rem;
-    min-height: 1.05rem;
-    font-size: 0.68rem;
+    min-width: 1.1rem;
+    min-height: 1.1rem;
+    font-size: 0.7rem;
+    padding: 0;
   }
 
   .completedTick {
-    width: 11px;
-    height: 11px;
-    font-size: 0.5rem;
+    width: 12px;
+    height: 12px;
+    font-size: 0.52rem;
   }
 
-  .headerAddBtn {
-    width: 13px;
-    height: 13px;
-    font-size: 10px;
+  .headerAddBtn,
+  .deleteCardBtn,
+  .desktopOnly {
+    display: none !important;
   }
 
-  .deleteCardBtn {
-    font-size: 12px !important;
+  .mobileMenuBtn {
+    display: inline-flex;
+  }
+
+  .showContent {
+    justify-content: center;
+    padding-top: 0;
+    padding-bottom: 4px;
   }
 
   .brandIcon {
-    max-width: 20px;
-    max-height: 16px;
+    max-width: 30px;
+    max-height: 26px;
+  }
+
+  .multiShowLogos {
+    gap: 2px;
   }
 
   .multiBrandIcon {
-    max-width: 14px;
-    max-height: 12px;
+    max-width: 16px;
+    max-height: 15px;
   }
 
   .matchesCount {
-    font-size: 0.46rem;
-    letter-spacing: 0;
-  }
-
-  .matchesLabel {
     display: none;
   }
 
-  .actionGroup {
-    flex-direction: row;
-    gap: 2px;
-    width: 100%;
-  }
-
-  .actionBtn {
-    flex: 1 1 0;
-    min-width: 0;
-    font-size: 0.44rem;
-    padding: 3px 1px;
-    line-height: 1.1;
-    text-align: center;
-    letter-spacing: 0;
-  }
-
   .addShow {
-    width: 20px;
-    height: 20px;
-    font-size: 0.65rem;
+    width: 22px;
+    height: 22px;
+    font-size: 0.7rem;
   }
 }

@@ -529,6 +529,99 @@
   font-size: 0.82rem;
 }
 
+/* Custom events management */
+.fieldHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.inlineLinkBtn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #f87171;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.inlineLinkBtn:hover {
+  color: #fca5a5;
+  text-decoration: underline;
+}
+
+.modalError {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-left: 3px solid #ef4444;
+  border-radius: 6px;
+  background: rgba(220, 38, 38, 0.15);
+  color: #fecaca;
+  font-size: 0.85rem;
+}
+
+.eventPreview {
+  display: flex;
+  justify-content: center;
+  padding: 0.65rem;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--border-subtle);
+}
+
+.eventPreview img {
+  max-width: 110px;
+  max-height: 64px;
+  object-fit: contain;
+}
+
+.customEventsSection {
+  margin-top: 0.5rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.customEventsEmpty {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.customEventsList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.customEventRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+}
+
+.customEventInfo {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+}
+
+.customEventLogo {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
 @media (max-width: 600px) {
   .modalContent {
     padding: 1.15rem;
@@ -579,5 +672,19 @@
   .quickWinnerRow {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .dayShowCard {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .dayShowActions {
+    width: 100%;
+  }
+
+  .dayShowActions button {
+    flex: 1 1 auto;
+    min-height: 2.35rem;
   }
 }
