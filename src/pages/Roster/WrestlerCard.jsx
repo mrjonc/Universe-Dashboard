@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { RiDeleteBin2Line, RiEditLine } from "react-icons/ri";
-import styles from "./wrestlerCard.module.css";
+import styles from "./rosterCards.module.css";
 
 export default function WrestlerCard({
   wrestler,
@@ -11,13 +11,13 @@ export default function WrestlerCard({
 }) {
   const [updating, setUpdating] = useState(false);
 
-  const handleBrandChange = async (e) => {
-    const newBrandId = e.target.value === "" ? null : e.target.value;
+  const handleBrandChange = async (event) => {
+    const newBrandId = event.target.value === "" ? null : event.target.value;
     setUpdating(true);
 
     try {
       const newBrandObj = brands.find(
-        (b) => String(b.id) === String(newBrandId),
+        (brand) => String(brand.id) === String(newBrandId),
       );
       await onUpdateBrand(wrestler.id, newBrandId, newBrandObj);
     } catch (err) {
@@ -28,11 +28,8 @@ export default function WrestlerCard({
     }
   };
 
-  const currentBrandId = wrestler.brand_id || wrestler.brands?.id || "";
-
   const handleDeleteWrestler = async (wrestlerRecordId) => {
-    if (!window.confirm(`Delete ${wrestler.name} from your roster?`))
-      return;
+    if (!window.confirm(`Delete ${wrestler.name} from your roster?`)) return;
 
     try {
       await onDelete(wrestlerRecordId);
@@ -42,9 +39,11 @@ export default function WrestlerCard({
     }
   };
 
+  const currentBrandId = wrestler.brand_id || wrestler.brands?.id || "";
+
   return (
-    <div className={styles.card}>
-      <div className={styles.imageWrapper}>
+    <div className={`${styles.card} ${styles.wrestlerCard}`}>
+      <div className={styles.wrestlerImageWrapper}>
         <img
           src={wrestler.image_url}
           alt={wrestler.image_url ? wrestler.name : ""}
@@ -55,7 +54,7 @@ export default function WrestlerCard({
       <div className={styles.infoContainer}>
         <h3 className={styles.wrestlerName}>{wrestler.name}</h3>
 
-        <div className={styles.controlsContainer}>
+        <div className={styles.wrestlerControls}>
           <div className={styles.actionsRow}>
             <select
               aria-label={`Brand for ${wrestler.name}`}
@@ -64,7 +63,7 @@ export default function WrestlerCard({
               disabled={updating}
               className={styles.selectBrand}
             >
-              <option value=""> -- Free Agent --</option>
+              <option value="">-- Free Agent --</option>
               {brands.map((brand) => (
                 <option key={brand.id} value={brand.id}>
                   {brand.name}
@@ -77,11 +76,7 @@ export default function WrestlerCard({
               title="Edit"
               aria-label={`Edit ${wrestler.name}`}
               className={styles.editButton}
-              onClick={() => {
-                if (onEdit) {
-                  onEdit(wrestler);
-                }
-              }}
+              onClick={() => onEdit?.(wrestler)}
             >
               <RiEditLine />
             </button>

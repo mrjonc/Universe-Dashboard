@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
-import { supabase } from "../../../lib/supabaseClient.js";
+import { useEffect, useMemo, useState } from "react";
+import AccessibleDialog from "../../components/AccessibleDialog.jsx";
+import { useAuth } from "../../context/useAuth.js";
+import { supabase } from "../../lib/supabaseClient.js";
 import styles from "./createWrestlerOrTagModal.module.css";
-import AccessibleDialog from "../../../components/modals/AccessibleDialog.jsx";
 
 export default function CreateWrestlerOrTagModal({
   brands = [],
@@ -10,6 +11,7 @@ export default function CreateWrestlerOrTagModal({
   onClose,
   onSuccess,
 }) {
+  const { user } = useAuth();
   const isEditing = Boolean(itemToEdit);
 
   const [type, setType] = useState("wrestler");
@@ -18,6 +20,11 @@ export default function CreateWrestlerOrTagModal({
   const [brandId, setBrandId] = useState("");
   const [selectedMembers, setSelectedMembers] = useState(["", ""]);
   const [loading, setLoading] = useState(false);
+
+  const sortedWrestlers = useMemo(
+    () => [...wrestlers].sort((a, b) => a.name.localeCompare(b.name)),
+    [wrestlers],
+  );
 
   useEffect(() => {
     if (itemToEdit) {
@@ -40,35 +47,27 @@ export default function CreateWrestlerOrTagModal({
   }, [itemToEdit]);
 
   const handleMemberChange = (index, value) => {
-    const updated = [...selectedMembers];
-    updated[index] = value;
-    setSelectedMembers(updated);
+    setSelectedMembers((prev) =>
+      prev.map((memberId, idx) => (idx === index ? value : memberId)),
+    );
   };
 
   const handleAddMemberSlot = () => {
-    setSelectedMembers([...selectedMembers, ""]);
+    setSelectedMembers((prev) => [...prev, ""]);
   };
 
   const handleRemoveMemberSlot = (index) => {
     if (selectedMembers.length <= 1) return;
-    const updated = selectedMembers.filter((_, i) => i !== index);
-    setSelectedMembers(updated);
+    setSelectedMembers((prev) => prev.filter((_, idx) => idx !== index));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     setLoading(true);
 
     try {
       if (type === "wrestler") {
-        const {
-          data: { user },
-          error: userError,
-        } = await supabase.auth.getUser();
-
-        if (userError || !user) {
-          throw new Error("User is not authenticated.");
-        }
+        if (!user) throw new Error("User is not authenticated.");
 
         const payload = {
           user_id: user.id,
@@ -161,101 +160,106 @@ export default function CreateWrestlerOrTagModal({
       titleId="roster-item-title"
       onClose={onClose}
     >
-        <h3 id="roster-item-title" className={styles.title}>
-          {isEditing
-            ? `Edit ${type === "wrestler" ? "Superstar" : "Tag Team"}`
-            : "Create"}
-        </h3>
+      <h3 id="roster-item-title" className={styles.title}>
+        {isEditing
+          ? `Edit ${type === "wrestler" ? "Superstar" : "Tag Team"}`
+          : "Create"}
+      </h3>
 
-        {!isEditing && (
-          <div className={styles.typeSelector}>
-            <button
-              type="button"
-              aria-pressed={type === "wrestler"}
-              onClick={() => setType("wrestler")}
-              className={`${styles.typeButton} ${
-                type === "wrestler" ? styles.typeButtonActive : ""
-              }`}
-            >
-              Superstar
-            </button>
-            <button
-              type="button"
-              aria-pressed={type === "tagteam"}
-              onClick={() => setType("tagteam")}
-              className={`${styles.typeButton} ${
-                type === "tagteam" ? styles.typeButtonActive : ""
-              }`}
-            >
-              Tag Team
-            </button>
-          </div>
-        )}
+      {!isEditing && (
+        <div className={styles.typeSelector}>
+          <button
+            type="button"
+            aria-pressed={type === "wrestler"}
+            onClick={() => setType("wrestler")}
+            className={`${styles.typeButton} ${
+              type === "wrestler" ? styles.typeButtonActive : ""
+            }`}
+          >
+            Superstar
+          </button>
+          <button
+            type="button"
+            aria-pressed={type === "tagteam"}
+            onClick={() => setType("tagteam")}
+            className={`${styles.typeButton} ${
+              type === "tagteam" ? styles.typeButtonActive : ""
+            }`}
+          >
+            Tag Team
+          </button>
+        </div>
+      )}
 
-        <form onSubmit={handleSubmit} className={styles.form}>
+      <form onSubmit={handleSubmit} className={styles.form}>
+        <div>
+          <label className={styles.label} htmlFor="roster-item-name">
+            Name
+          </label>
+          <input
+            id="roster-item-name"
+            type="text"
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            className={styles.input}
+          />
+        </div>
+
+        <div>
+          <label className={styles.label} htmlFor="roster-item-image">
+            Image URL
+          </label>
+          <input
+            id="roster-item-image"
+            type="text"
+            inputMode="url"
+            value={imageUrl}
+            onChange={(event) => setImageUrl(event.target.value)}
+            className={styles.input}
+          />
+        </div>
+
+        <div>
+          <label className={styles.label} htmlFor="roster-item-brand">
+            Brand
+          </label>
+          <select
+            id="roster-item-brand"
+            value={brandId}
+            onChange={(event) => setBrandId(event.target.value)}
+            className={styles.select}
+          >
+            <option value="">-- Free Agent --</option>
+            {brands.map((brand) => (
+              <option key={brand.id} value={brand.id}>
+                {brand.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {type === "tagteam" && (
           <div>
-            <label className={styles.label} htmlFor="roster-item-name">Name</label>
-            <input
-              id="roster-item-name"
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className={styles.input}
-            />
-          </div>
-
-          <div>
-            <label className={styles.label} htmlFor="roster-item-image">Image URL</label>
-            <input
-              id="roster-item-image"
-              type="text"
-              inputMode="url"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              className={styles.input}
-            />
-          </div>
-
-          <div>
-            <label className={styles.label} htmlFor="roster-item-brand">Brand</label>
-            <select
-              id="roster-item-brand"
-              value={brandId}
-              onChange={(e) => setBrandId(e.target.value)}
-              className={styles.select}
-            >
-              <option value="">-- Free Agent --</option>
-              {brands.map((brand) => (
-                <option key={brand.id} value={brand.id}>
-                  {brand.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {type === "tagteam" && (
-            <div>
-              <fieldset className={styles.membersFieldset}>
-                <legend className={styles.label}>Tag team members</legend>
+            <fieldset className={styles.membersFieldset}>
+              <legend className={styles.label}>Tag team members</legend>
 
               {selectedMembers.map((memberId, idx) => (
                 <div key={idx} className={styles.memberRow}>
                   <select
                     aria-label={`Member ${idx + 1}`}
                     value={memberId}
-                    onChange={(e) => handleMemberChange(idx, e.target.value)}
+                    onChange={(event) =>
+                      handleMemberChange(idx, event.target.value)
+                    }
                     className={styles.select}
                   >
                     <option value="">(Select a wrestler)</option>
-                    {wrestlers
-                      .slice()
-                      .sort((a, b) => a.name.localeCompare(b.name))
-                      .map((wrestler) => (
-                        <option key={wrestler.id} value={wrestler.id}>
-                          {wrestler.name}
-                        </option>
-                      ))}
+                    {sortedWrestlers.map((wrestler) => (
+                      <option key={wrestler.id} value={wrestler.id}>
+                        {wrestler.name}
+                      </option>
+                    ))}
                   </select>
 
                   {selectedMembers.length > 1 && (
@@ -278,28 +282,28 @@ export default function CreateWrestlerOrTagModal({
               >
                 + Add a member
               </button>
-              </fieldset>
-            </div>
-          )}
-
-          <div className={styles.actionButtons}>
-            <button
-              type="submit"
-              disabled={loading}
-              className={styles.submitButton}
-            >
-              {loading ? "Saving..." : isEditing ? "Update" : "Create"}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={loading}
-              className={styles.cancelButton}
-            >
-              Cancel
-            </button>
+            </fieldset>
           </div>
-        </form>
+        )}
+
+        <div className={styles.actionButtons}>
+          <button
+            type="submit"
+            disabled={loading}
+            className={styles.submitButton}
+          >
+            {loading ? "Saving..." : isEditing ? "Update" : "Create"}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={loading}
+            className={styles.cancelButton}
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
     </AccessibleDialog>
   );
 }

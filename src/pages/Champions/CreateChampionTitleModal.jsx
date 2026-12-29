@@ -1,5 +1,5 @@
 import { useState } from "react";
-import AccessibleDialog from "../../components/modals/AccessibleDialog.jsx";
+import AccessibleDialog from "../../components/AccessibleDialog.jsx";
 import styles from "./champion.module.css";
 
 export default function CreateChampionTitleModal({

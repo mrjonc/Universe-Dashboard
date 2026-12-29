@@ -1,14 +1,19 @@
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
+import LoadingSpinner from "../../components/LoadingSpinner.jsx";
+import { useAuth } from "../../context/useAuth.js";
+import {
+  getTagTeams,
+  groupItemsByBrand,
+  sortBrands,
+} from "../../lib/rosterHelpers.js";
 import { supabase } from "../../lib/supabaseClient.js";
-import { getTagTeams } from "../../lib/tagTeamService.js";
-import { sortBrands, groupItemsByBrand } from "../../utils/rosterHelpers.js";
-import WrestlerCard from "./wrestlerCard/WrestlerCard.jsx";
-import TagTeamCard from "./tagTeamCard/TagTeamCard.jsx";
-import CreateWrestlerOrTagModal from "./createWrestlerOrTagModal/createWrestlerOrTagModal.jsx";
-import LoadingSpinner from "../../components/animations/LoadingSpinner.jsx";
+import CreateWrestlerOrTagModal from "./CreateWrestlerOrTagModal.jsx";
+import TagTeamCard from "./TagTeamCard.jsx";
+import WrestlerCard from "./WrestlerCard.jsx";
 import styles from "./roster.module.css";
 
 export default function Roster() {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("superstars");
   const [wrestlers, setWrestlers] = useState([]);
   const [brands, setBrands] = useState([]);
@@ -18,20 +23,15 @@ export default function Roster() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [itemToEdit, setItemToEdit] = useState(null);
 
-  const fetchRosterData = async () => {
+  const fetchRosterData = useCallback(async () => {
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setLoadError("");
     try {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
-      if (userError || !user) {
-        console.error("User is not authenticated.");
-        setLoading(false);
-        return;
-      }
-
       const [brandsRes, teamsData] = await Promise.all([
         supabase.from("brands").select("*"),
         getTagTeams(),
@@ -39,28 +39,22 @@ export default function Roster() {
 
       if (brandsRes.error) throw brandsRes.error;
       setBrands(brandsRes.data || []);
-
       setTagTeams(teamsData || []);
 
-      // Load this user's wrestlers.
       let { data: userSuperstars, error: userSupErr } = await supabase
         .from("user_superstars")
-        .select(`*, brands (id, name, image_url)`)
+        .select("*, brands (id, name, image_url)")
         .eq("user_id", user.id);
 
-      if (userSupErr) {
-        throw userSupErr;
-      }
+      if (userSupErr) throw userSupErr;
 
-      // Seed the user's roster if it is empty, avoiding duplicate superstar IDs.
       if (!userSuperstars || userSuperstars.length === 0) {
         const { data: globalSuperstars, error: globalErr } = await supabase
           .from("superstars")
           .select("*");
 
         if (globalErr) throw globalErr;
-        if (globalSuperstars && globalSuperstars.length > 0) {
-          // Remove any duplicate records from the global roster.
+        if (globalSuperstars?.length > 0) {
           const uniqueGlobal = Array.from(
             new Map(globalSuperstars.map((s) => [s.id, s])).values(),
           );
@@ -76,18 +70,14 @@ export default function Roster() {
           const { data: insertedData, error: insertErr } = await supabase
             .from("user_superstars")
             .insert(payload)
-            .select(`*, brands (id, name, image_url)`);
+            .select("*, brands (id, name, image_url)");
 
-          if (insertErr) {
-            throw insertErr;
-          } else {
-            userSuperstars = insertedData;
-          }
+          if (insertErr) throw insertErr;
+          userSuperstars = insertedData;
         }
       }
 
-      // Sort names alphabetically before updating state.
-      if (userSuperstars && userSuperstars.length > 0) {
+      if (userSuperstars?.length > 0) {
         userSuperstars.sort((a, b) => a.name.localeCompare(b.name));
       }
 
@@ -98,11 +88,11 @@ export default function Roster() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
 
   useEffect(() => {
     fetchRosterData();
-  }, []);
+  }, [fetchRosterData]);
 
   const handleEditWrestler = useCallback((wrestler) => {
     setItemToEdit({ type: "wrestler", data: wrestler });
@@ -121,7 +111,6 @@ export default function Roster() {
 
   const handleUpdateWrestlerBrand = useCallback(
     async (wrestlerId, newBrandId, newBrandObj) => {
-      // Update the user's database record.
       const { error } = await supabase
         .from("user_superstars")
         .update({ brand_id: newBrandId })
@@ -132,15 +121,15 @@ export default function Roster() {
         throw error;
       }
 
-      // Update local state and keep it alphabetically sorted.
-      setWrestlers((prev) => {
-        const updated = prev.map((w) =>
-          w.id === wrestlerId
-            ? { ...w, brand_id: newBrandId, brands: newBrandObj }
-            : w,
-        );
-        return updated.sort((a, b) => a.name.localeCompare(b.name));
-      });
+      setWrestlers((prev) =>
+        prev
+          .map((wrestler) =>
+            wrestler.id === wrestlerId
+              ? { ...wrestler, brand_id: newBrandId, brands: newBrandObj }
+              : wrestler,
+          )
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      );
     },
     [],
   );
@@ -148,10 +137,10 @@ export default function Roster() {
   const handleUpdateTeamBrand = useCallback(
     (teamId, newBrandId, newBrandObj) => {
       setTagTeams((prev) =>
-        prev.map((t) =>
-          t.id === teamId
-            ? { ...t, brand_id: newBrandId, brand: newBrandObj }
-            : t,
+        prev.map((team) =>
+          team.id === teamId
+            ? { ...team, brand_id: newBrandId, brand: newBrandObj }
+            : team,
         ),
       );
     },
@@ -159,7 +148,6 @@ export default function Roster() {
   );
 
   const handleDeleteWrestler = useCallback(async (id) => {
-    // Delete from the user's roster.
     const { error } = await supabase
       .from("user_superstars")
       .delete()
@@ -171,11 +159,11 @@ export default function Roster() {
       return;
     }
 
-    setWrestlers((prev) => prev.filter((s) => s.id !== id));
+    setWrestlers((prev) => prev.filter((superstar) => superstar.id !== id));
   }, []);
 
   const handleDeleteTeam = useCallback((id) => {
-    setTagTeams((prev) => prev.filter((s) => s.id !== id));
+    setTagTeams((prev) => prev.filter((team) => team.id !== id));
   }, []);
 
   if (loading) {
@@ -187,7 +175,6 @@ export default function Roster() {
   }
 
   const sortedBrands = sortBrands(brands);
-
   const groupedWrestlers = groupItemsByBrand(
     sortedBrands,
     wrestlers,
@@ -202,12 +189,64 @@ export default function Roster() {
   );
   const freeAgentTeams = tagTeams.filter((t) => !t.brand?.id && !t.brand_id);
 
+  const renderRosterSections = ({
+    groupedItems,
+    freeAgentItems,
+    totalCount,
+    emptyMessage,
+    renderCard,
+  }) => (
+    <>
+      {sortedBrands.map((brand) => {
+        const group = groupedItems[brand.id];
+        if (!group || group.items.length === 0) return null;
+
+        return (
+          <div key={brand.id} className={styles.section}>
+            <div className={styles.brandHeader}>
+              {brand.image_url && (
+                <img
+                  src={brand.image_url}
+                  alt={brand.name}
+                  className={styles.brandLogo}
+                />
+              )}
+              <h3 className={styles.brandHeaderTitle}>
+                {brand.name} ({group.items.length})
+              </h3>
+            </div>
+
+            <div className={styles.grid}>{group.items.map(renderCard)}</div>
+          </div>
+        );
+      })}
+
+      {freeAgentItems.length > 0 && (
+        <div className={styles.section}>
+          <div className={styles.brandHeader}>
+            <h3 className={styles.freeAgentTitle}>
+              Free Agents ({freeAgentItems.length})
+            </h3>
+          </div>
+
+          <div className={styles.grid}>{freeAgentItems.map(renderCard)}</div>
+        </div>
+      )}
+
+      {totalCount === 0 && <p role="status">{emptyMessage}</p>}
+    </>
+  );
+
   return (
     <div className={styles.container}>
       <h1 className={styles.title}>ROSTER</h1>
       {loadError && <p role="alert">{loadError}</p>}
 
-      <div className={styles.tabsContainer} role="group" aria-label="Roster type">
+      <div
+        className={styles.tabsContainer}
+        role="group"
+        aria-label="Roster type"
+      >
         <button
           type="button"
           aria-pressed={activeTab === "superstars"}
@@ -244,135 +283,41 @@ export default function Roster() {
         </button>
       </div>
 
-      {activeTab === "superstars" && (
-        <>
-          {sortedBrands.map((brand) => {
-            const group = groupedWrestlers[brand.id];
-            if (!group || group.items.length === 0) return null;
+      {activeTab === "superstars" &&
+        renderRosterSections({
+          groupedItems: groupedWrestlers,
+          freeAgentItems: freeAgents,
+          totalCount: wrestlers.length,
+          emptyMessage: "No wrestlers have been added.",
+          renderCard: (wrestler) => (
+            <WrestlerCard
+              key={wrestler.id}
+              wrestler={wrestler}
+              brands={brands}
+              onUpdateBrand={handleUpdateWrestlerBrand}
+              onEdit={handleEditWrestler}
+              onDelete={handleDeleteWrestler}
+            />
+          ),
+        })}
 
-            return (
-              <div key={brand.id} className={styles.section}>
-                <div className={styles.brandHeader}>
-                  {brand.image_url && (
-                    <img
-                      src={brand.image_url}
-                      alt={brand.name}
-                      className={styles.brandLogo}
-                    />
-                  )}
-                  <h3 className={styles.brandHeaderTitle}>
-                    {brand.name} ({group.items.length})
-                  </h3>
-                </div>
-
-                <div className={styles.grid}>
-                  {group.items.map((wrestler) => (
-                    <WrestlerCard
-                      key={wrestler.id}
-                      wrestler={wrestler}
-                      brands={brands}
-                      onUpdateBrand={handleUpdateWrestlerBrand}
-                      onEdit={handleEditWrestler}
-                      onDelete={handleDeleteWrestler}
-                    />
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-
-          {freeAgents.length > 0 && (
-            <div className={styles.section}>
-              <div className={styles.brandHeader}>
-                <h3 className={styles.freeAgentTitle}>
-                  Free Agents ({freeAgents.length})
-                </h3>
-              </div>
-
-              <div className={styles.grid}>
-                {freeAgents.map((wrestler) => (
-                  <WrestlerCard
-                    key={wrestler.id}
-                    wrestler={wrestler}
-                    brands={brands}
-                    onUpdateBrand={handleUpdateWrestlerBrand}
-                    onEdit={handleEditWrestler}
-                    onDelete={handleDeleteWrestler}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-          {wrestlers.length === 0 && (
-            <p role="status">No wrestlers have been added.</p>
-          )}
-        </>
-      )}
-
-      {activeTab === "tagteams" && (
-        <>
-          {sortedBrands.map((brand) => {
-            const group = groupedTagTeams[brand.id];
-            if (!group || group.items.length === 0) return null;
-
-            return (
-              <div key={brand.id} className={styles.section}>
-                <div className={styles.brandHeader}>
-                  {brand.image_url && (
-                    <img
-                      src={brand.image_url}
-                      alt={brand.name}
-                      className={styles.brandLogo}
-                    />
-                  )}
-                  <h3 className={styles.brandHeaderTitle}>
-                    {brand.name} ({group.items.length})
-                  </h3>
-                </div>
-
-                <div className={styles.grid}>
-                  {group.items.map((team) => (
-                    <TagTeamCard
-                      key={team.id}
-                      team={team}
-                      brands={brands}
-                      onUpdateBrand={handleUpdateTeamBrand}
-                      onEditTeam={handleEditTeam}
-                      onDeleteTeam={handleDeleteTeam}
-                    />
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-
-          {freeAgentTeams.length > 0 && (
-            <div className={styles.section}>
-              <div className={styles.brandHeader}>
-                <h3 className={styles.freeAgentTitle}>
-                  Free Agents ({freeAgentTeams.length})
-                </h3>
-              </div>
-
-              <div className={styles.grid}>
-                {freeAgentTeams.map((team) => (
-                  <TagTeamCard
-                    key={team.id}
-                    team={team}
-                    brands={brands}
-                    onUpdateBrand={handleUpdateTeamBrand}
-                    onEditTeam={handleEditTeam}
-                    onDeleteTeam={handleDeleteTeam}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-          {tagTeams.length === 0 && (
-            <p role="status">No tag teams have been added.</p>
-          )}
-        </>
-      )}
+      {activeTab === "tagteams" &&
+        renderRosterSections({
+          groupedItems: groupedTagTeams,
+          freeAgentItems: freeAgentTeams,
+          totalCount: tagTeams.length,
+          emptyMessage: "No tag teams have been added.",
+          renderCard: (team) => (
+            <TagTeamCard
+              key={team.id}
+              team={team}
+              brands={brands}
+              onUpdateBrand={handleUpdateTeamBrand}
+              onEditTeam={handleEditTeam}
+              onDeleteTeam={handleDeleteTeam}
+            />
+          ),
+        })}
 
       {isModalOpen && (
         <CreateWrestlerOrTagModal

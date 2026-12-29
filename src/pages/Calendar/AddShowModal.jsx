@@ -1,5 +1,5 @@
+import AccessibleDialog from "../../components/AccessibleDialog.jsx";
 import styles from "./CalendarModal.module.css";
-import AccessibleDialog from "./AccessibleDialog.jsx";
 
 export default function AddShowModal({
   selectedDay,
@@ -11,10 +11,10 @@ export default function AddShowModal({
   onClose,
   onCreate,
 }) {
-  const selectedBrandId = newBrandId || (brands[0] ? brands[0].id : null);
+  const selectedBrandId = newBrandId || brands[0]?.id || null;
 
-  const handleCreate = (e) => {
-    e.preventDefault();
+  const handleCreate = (event) => {
+    event.preventDefault();
     if (!selectedBrandId || Number(newMatchesCount) < 1) return;
 
     onCreate({
@@ -38,16 +38,16 @@ export default function AddShowModal({
         <select
           id="show-event"
           value={selectedBrandId || ""}
-          onChange={(e) => setNewBrandId(e.target.value)}
+          onChange={(event) => setNewBrandId(event.target.value)}
           required
           disabled={brands.length === 0}
         >
           {brands.length === 0 && (
             <option value="">No events available</option>
           )}
-          {brands.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.event_name || b.name || `Event ${b.id}`}
+          {brands.map((brand) => (
+            <option key={brand.id} value={brand.id}>
+              {brand.event_name || brand.name || `Event ${brand.id}`}
             </option>
           ))}
         </select>
@@ -60,7 +60,7 @@ export default function AddShowModal({
           step="1"
           required
           value={newMatchesCount}
-          onChange={(e) => setNewMatchesCount(e.target.value)}
+          onChange={(event) => setNewMatchesCount(event.target.value)}
         />
 
         <div className={styles.modalActions}>

@@ -1,5 +1,8 @@
 import { useEffect, useRef } from "react";
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export default function AccessibleDialog({
   children,
   contentClassName,
@@ -25,9 +28,7 @@ export default function AccessibleDialog({
 
       if (event.key !== "Tab" || !dialog) return;
 
-      const focusableElements = dialog.querySelectorAll(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
+      const focusableElements = dialog.querySelectorAll(FOCUSABLE_SELECTOR);
       const firstElement = focusableElements[0];
       const lastElement = focusableElements[focusableElements.length - 1];
 

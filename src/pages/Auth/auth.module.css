@@ -70,6 +70,17 @@
   cursor: not-allowed;
 }
 
+.switchText {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 0.9rem;
+  color: #ccc;
+}
+
+.switchText a {
+  color: #60a5fa;
+}
+
 .errorMessage {
   background-color: #dc2626;
   color: #fff;

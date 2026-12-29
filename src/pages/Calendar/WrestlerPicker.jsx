@@ -17,23 +17,21 @@ export default function WrestlerPicker({
     setTypedName(selectedWrestler?.name || "");
   }, [selectedWrestler?.id, selectedWrestler?.name]);
 
-  const handleNameChange = (event) => {
-    const name = event.target.value;
-    setTypedName(name);
-    const selected = wrestlers.find(
+  const findWrestlerByName = (name) =>
+    wrestlers.find(
       (wrestler) =>
         wrestler.name?.toLocaleLowerCase() === name.trim().toLocaleLowerCase(),
     );
-    if (selected) onChange(String(selected.id));
+
+  const handleNameChange = (event) => {
+    const name = event.target.value;
+    setTypedName(name);
+    const matched = findWrestlerByName(name);
+    if (matched) onChange(String(matched.id));
   };
 
   const handleNameBlur = () => {
-    const selected = wrestlers.find(
-      (wrestler) =>
-        wrestler.name?.toLocaleLowerCase() ===
-        typedName.trim().toLocaleLowerCase(),
-    );
-    if (!selected) onChange("");
+    if (!findWrestlerByName(typedName)) onChange("");
   };
 
   return (

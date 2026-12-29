@@ -131,9 +131,7 @@
   filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.8));
 }
 
-/* ===================================
-   Grid de Cards
-   =================================== */
+/* Cards grid */
 .grid {
   display: flex;
   flex-wrap: wrap;

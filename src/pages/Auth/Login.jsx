@@ -1,42 +1,27 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/useAuth.js";
-import styles from "./login.module.css";
+import styles from "./auth.module.css";
 
-export default function Register() {
+export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const { signUp } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
 
-  const handleRegister = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     setError(null);
-
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-
     setLoading(true);
 
     try {
-      await signUp(email.trim(), password);
-      alert(
-        "Account created. Check your email if confirmation is required.",
-      );
-      navigate("/login");
+      await login(email, password);
+      navigate("/");
     } catch (err) {
-      setError(err.message || "Could not create your account.");
+      setError(err.message || "Login failed. Check your email and password.");
     } finally {
       setLoading(false);
     }
@@ -45,11 +30,11 @@ export default function Register() {
   return (
     <main className={styles.container}>
       <form
-        onSubmit={handleRegister}
+        onSubmit={handleSubmit}
         className={styles.formCard}
         aria-busy={loading}
       >
-        <h1 className={styles.title}>CREATE ACCOUNT</h1>
+        <h1 className={styles.title}>LOGIN</h1>
 
         {error && (
           <p className={styles.errorMessage} role="alert">
@@ -64,7 +49,7 @@ export default function Register() {
             type="email"
             autoComplete="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(event) => setEmail(event.target.value)}
             required
             placeholder="you@email.com"
           />
@@ -75,22 +60,9 @@ export default function Register() {
           <input
             id="password"
             type="password"
-            autoComplete="new-password"
+            autoComplete="current-password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            placeholder="******"
-          />
-        </div>
-
-        <div className={styles.inputGroup}>
-          <label htmlFor="confirmPassword">Confirm password</label>
-          <input
-            id="confirmPassword"
-            type="password"
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            onChange={(event) => setPassword(event.target.value)}
             required
             placeholder="******"
           />
@@ -101,11 +73,11 @@ export default function Register() {
           disabled={loading}
           className={styles.submitButton}
         >
-          {loading ? "Creating account..." : "Create account"}
+          {loading ? "Signing in..." : "Sign in"}
         </button>
 
         <p className={styles.switchText}>
-          Already have an account? <Link to="/login">Log in</Link>
+          Don&apos;t have an account? <Link to="/register">Sign up</Link>
         </p>
       </form>
     </main>

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { useAuth } from "../../context/useAuth.js";
+import { useAuth } from "../context/useAuth.js";
 import styles from "./navbar.module.css";
 
-function NavBar() {
+export default function NavBar() {
   const { logout, user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -19,9 +19,7 @@ function NavBar() {
     }
   };
 
-  const closeMenu = () => {
-    setIsOpen(false);
-  };
+  const closeMenu = () => setIsOpen(false);
 
   return (
     <nav className={styles.navbar} aria-label="Main navigation">
@@ -35,7 +33,7 @@ function NavBar() {
       <button
         type="button"
         className={styles.menuToggle}
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => setIsOpen((open) => !open)}
         aria-label={isOpen ? "Close menu" : "Open menu"}
         aria-expanded={isOpen}
         aria-controls="primary-navigation"
@@ -71,5 +69,3 @@ function NavBar() {
     </nav>
   );
 }
-
-export default NavBar;

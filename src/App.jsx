@@ -1,7 +1,7 @@
-import NavBar from "./components/navbar/NavBar.jsx";
 import { Outlet } from "react-router-dom";
+import NavBar from "./components/NavBar.jsx";
 
-function App() {
+export default function App() {
   return (
     <>
       <a className="skipLink" href="#app-main">
@@ -14,5 +14,3 @@ function App() {
     </>
   );
 }
-
-export default App;

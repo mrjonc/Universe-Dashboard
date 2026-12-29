@@ -1,3 +1,5 @@
+import { supabase } from "./supabaseClient.js";
+
 const BRAND_ORDER = ["raw", "nxt", "smackdown"];
 
 export function sortBrands(brands = []) {
@@ -14,14 +16,32 @@ export function sortBrands(brands = []) {
   });
 }
 
-export function groupItemsByBrand(sortedBrands, items, getBrandIdFn) {
+export function groupItemsByBrand(sortedBrands, items, getBrandId) {
   return sortedBrands.reduce((acc, brand) => {
     acc[brand.id] = {
       brandInfo: brand,
       items: items.filter(
-        (item) => String(getBrandIdFn(item)) === String(brand.id),
+        (item) => String(getBrandId(item)) === String(brand.id),
       ),
     };
     return acc;
   }, {});
+}
+
+export async function getTagTeams() {
+  const { data, error } = await supabase
+    .from("tag_teams")
+    .select(
+      "id, name, image_url, brands (id, name, image_url), tag_team_members (superstars (id, name, image_url))",
+    );
+
+  if (error) throw error;
+
+  return data.map((team) => ({
+    id: team.id,
+    name: team.name,
+    image_url: team.image_url,
+    brand: team.brands,
+    members: team.tag_team_members.map((member) => member.superstars),
+  }));
 }

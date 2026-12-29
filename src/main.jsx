@@ -1,26 +1,28 @@
-import React from "react";
+import React, { createElement, lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
-import "./index.css";
 import App from "./App.jsx";
-import ProtectedRoute from "./components/ProtectedRouter.jsx";
+import LoadingSpinner from "./components/LoadingSpinner.jsx";
+import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
-import {
-  CalendarPage,
-  ChampionsPage,
-  LoginPage,
-  RegisterPage,
-  RosterPage,
-} from "./routePages.jsx";
+import "./index.css";
+
+function createLazyElement(loader) {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      {createElement(lazy(loader))}
+    </Suspense>
+  );
+}
 
 const router = createBrowserRouter([
   {
     path: "/login",
-    element: <LoginPage />,
+    element: createLazyElement(() => import("./pages/Auth/Login.jsx")),
   },
   {
     path: "/register",
-    element: <RegisterPage />,
+    element: createLazyElement(() => import("./pages/Auth/Register.jsx")),
   },
   {
     path: "/",
@@ -32,15 +34,19 @@ const router = createBrowserRouter([
     children: [
       {
         path: "/",
-        element: <CalendarPage />,
+        element: createLazyElement(
+          () => import("./pages/Calendar/Calendar.jsx"),
+        ),
       },
       {
         path: "/roster",
-        element: <RosterPage />,
+        element: createLazyElement(() => import("./pages/Roster/Roster.jsx")),
       },
       {
         path: "/champions",
-        element: <ChampionsPage />,
+        element: createLazyElement(
+          () => import("./pages/Champions/Champions.jsx"),
+        ),
       },
     ],
   },

@@ -1,57 +1,63 @@
 import { useCallback, useEffect, useState } from "react";
-import styles from "./calendar.module.css";
-import { supabase } from "../../lib/supabaseClient";
-import { DAYS_IN_MONTH, MONTHS, WEEK_DAYS } from "./calendarConstants";
 import { TiPlus } from "react-icons/ti";
 import { IoIosArrowBack, IoIosArrowForward } from "react-icons/io";
-
-import AddShowModal from "../../components/modals/addShowModal.jsx";
-import ViewCardModal from "../../components/modals/viewCardModal.jsx";
-import BookingModal from "../../components/modals/bookingModal.jsx";
-import LoadingSpinner from "../../components/animations/LoadingSpinner.jsx";
+import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import { useAuth } from "../../context/useAuth.js";
+import { supabase } from "../../lib/supabaseClient.js";
+import AddShowModal from "./AddShowModal.jsx";
+import BookingModal from "./BookingModal.jsx";
+import ViewCardModal from "./ViewCardModal.jsx";
+import {
+  CALENDAR_DAYS,
+  createCardOrder,
+  createDefaultMatches,
+  createEmptyMatch,
+  createEmptySegment,
+  formatDateKey,
+  formatWrestlers,
+  mapWrestlersToTeams,
+  MONTHS,
+  TEAM_KEYS,
+  WEEK_DAYS,
+} from "./calendarHelpers.js";
+import styles from "./calendar.module.css";
 
-const formatWrestlers = (rosterWrestlers) =>
-  rosterWrestlers
-    .map((wrestler) => ({
-      ...wrestler,
-      id: wrestler.superstar_id || wrestler.id,
-    }))
-    .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+function formatStoredMatches(matches = []) {
+  return matches.map((match) => {
+    const matchType = match.match_type || "1v1";
+    return {
+      ...match,
+      stipulation: match.stipulation || "",
+      match_type: matchType,
+      ...mapWrestlersToTeams(matchType, match.wrestler_ids || []),
+    };
+  });
+}
 
-const createCardOrder = (matches, segments) =>
-  [
-    ...matches.map((item, index) => ({
-      type: "match",
-      index,
-      order: item.card_order,
-    })),
-    ...segments.map((item, index) => ({
-      type: "segment",
-      index,
-      order: item.card_order,
-    })),
-  ]
-    .sort((a, b) => {
-      const aHasOrder =
-        a.order !== null &&
-        a.order !== undefined &&
-        Number.isFinite(Number(a.order));
-      const bHasOrder =
-        b.order !== null &&
-        b.order !== undefined &&
-        Number.isFinite(Number(b.order));
-      if (aHasOrder && bHasOrder && Number(a.order) !== Number(b.order)) {
-        return Number(a.order) - Number(b.order);
-      }
-      if (aHasOrder !== bHasOrder) return aHasOrder ? -1 : 1;
-      if (a.type !== b.type) return a.type === "match" ? -1 : 1;
-      return a.index - b.index;
-    })
-    .map(({ type, index }) => ({ type, index }));
+async function fetchShowCard(showId) {
+  const [matchesRes, segmentsRes] = await Promise.all([
+    supabase
+      .from("matches")
+      .select("*")
+      .eq("show_id", showId)
+      .order("match_number", { ascending: true }),
+    supabase
+      .from("segments")
+      .select("*")
+      .eq("show_id", showId)
+      .order("segment_number", { ascending: true }),
+  ]);
 
-function Calendar() {
-  const daysArray = Array.from({ length: DAYS_IN_MONTH }, (_, i) => i + 1);
+  const error = matchesRes.error || segmentsRes.error;
+  if (error) throw error;
+
+  return {
+    matches: matchesRes.data || [],
+    segments: segmentsRes.data || [],
+  };
+}
+
+export default function Calendar() {
   const { user } = useAuth();
 
   const [currentMonthIndex, setCurrentMonthIndex] = useState(0);
@@ -75,12 +81,6 @@ function Calendar() {
   const [matchesData, setMatchesData] = useState([]);
   const [segmentsData, setSegmentsData] = useState([]);
   const [cardOrder, setCardOrder] = useState([]);
-
-  const formatDateKey = (year, monthIdx, day) => {
-    const formattedMonth = String(monthIdx + 1).padStart(2, "0");
-    const formattedDay = String(day).padStart(2, "0");
-    return `${year}-${formattedMonth}-${formattedDay}`;
-  };
 
   const fetchInitialData = useCallback(async () => {
     if (!user) {
@@ -108,20 +108,15 @@ function Calendar() {
         setLoadError("Could not load all calendar data.");
       }
 
-      if (eventsRes.data) {
-        setBrands(eventsRes.data);
-      }
+      if (eventsRes.data) setBrands(eventsRes.data);
 
       if (showsRes.data && eventsRes.data) {
         const formattedShows = showsRes.data.map((show) => {
           const eventId = show.brand_id || show.event_id;
           const matchedEvent = eventsRes.data.find(
-            (e) => String(e.id) === String(eventId),
+            (event) => String(event.id) === String(eventId),
           );
-          return {
-            ...show,
-            events: matchedEvent || null,
-          };
+          return { ...show, events: matchedEvent || null };
         });
         setShows(formattedShows);
       }
@@ -143,20 +138,20 @@ function Calendar() {
 
   const prevMonth = () => {
     if (currentMonthIndex > 0) {
-      setCurrentMonthIndex(currentMonthIndex - 1);
+      setCurrentMonthIndex((month) => month - 1);
     } else {
       setCurrentMonthIndex(MONTHS.length - 1);
-      setCurrentYear((prevYear) => prevYear - 1);
+      setCurrentYear((year) => year - 1);
     }
     setSelectedDay(null);
   };
 
   const nextMonth = () => {
     if (currentMonthIndex < MONTHS.length - 1) {
-      setCurrentMonthIndex(currentMonthIndex + 1);
+      setCurrentMonthIndex((month) => month + 1);
     } else {
       setCurrentMonthIndex(0);
-      setCurrentYear((prevYear) => prevYear + 1);
+      setCurrentYear((year) => year + 1);
     }
     setSelectedDay(null);
   };
@@ -176,7 +171,6 @@ function Calendar() {
     if (!targetDay || !targetBrandId || !user) return;
 
     const dateKey = formatDateKey(currentYear, currentMonthIndex, targetDay);
-
     const { data, error } = await supabase
       .from("shows")
       .insert([
@@ -192,23 +186,25 @@ function Calendar() {
 
     if (error) {
       alert("Could not create show: " + error.message);
-    } else if (data && data.length > 0) {
-      const selectedEvent = brands.find(
-        (b) => String(b.id) === String(targetBrandId),
-      );
-      const newShowObj = {
-        ...data[0],
-        events: selectedEvent || null,
-      };
+      return;
+    }
 
-      setShows((prevShows) => [...prevShows, newShowObj]);
+    if (data?.length > 0) {
+      const selectedEvent = brands.find(
+        (brand) => String(brand.id) === String(targetBrandId),
+      );
+      setShows((prev) => [
+        ...prev,
+        { ...data[0], events: selectedEvent || null },
+      ]);
       setShowAddModal(false);
     }
   };
 
   const handleDeleteShow = async (showId) => {
     const show = shows.find((item) => item.id === showId);
-    const eventName = show?.events?.event_name || show?.events?.name || "this show";
+    const eventName =
+      show?.events?.event_name || show?.events?.name || "this show";
     if (!window.confirm(`Delete ${eventName} on ${show?.date}?`)) return;
 
     const { error } = await supabase
@@ -216,46 +212,13 @@ function Calendar() {
       .delete()
       .eq("id", showId)
       .eq("user_id", user.id);
+
     if (error) {
       alert("Could not delete show: " + error.message);
-    } else {
-      setShows(shows.filter((s) => s.id !== showId));
-    }
-  };
-
-  const mapWrestlersToTeams = (type, wrestlerIds = []) => {
-    if (type.startsWith("rumble_")) {
-      return { participants: wrestlerIds };
+      return;
     }
 
-    const teamSizes = {
-      "1v1": [1, 1],
-      "2v2": [2, 2],
-      "3v3": [3, 3],
-      "4v4": [4, 4],
-      "1v2": [1, 2],
-      "1v3": [1, 3],
-      "2v3": [2, 3],
-      "1v1v1": [1, 1, 1],
-      "2v2v2": [2, 2, 2],
-      "1v1v1v1": [1, 1, 1, 1],
-      "2v2v2v2": [2, 2, 2, 2],
-      "1v1v1v1v1": [1, 1, 1, 1, 1],
-      "1v1v1v1v1v1": [1, 1, 1, 1, 1, 1],
-    };
-
-    const sizes = teamSizes[type] || [1, 1];
-    const keys = ["team_a", "team_b", "team_c", "team_d", "team_e", "team_f"];
-    const result = {};
-
-    let index = 0;
-    sizes.forEach((size, i) => {
-      const key = keys[i];
-      result[key] = wrestlerIds.slice(index, index + size);
-      index += size;
-    });
-
-    return result;
+    setShows((prev) => prev.filter((item) => item.id !== showId));
   };
 
   const handleOpenBookingModal = async (show) => {
@@ -275,94 +238,29 @@ function Calendar() {
     setWrestlers(formatWrestlers(rosterWrestlers || []));
     setActiveShow(show);
 
-    let nextMatches = [];
-    let nextSegments = [];
+    let nextMatches = createDefaultMatches(show.matches_count);
+    let nextSegments = [createEmptySegment(1, "Open Promo")];
 
     if (show.is_booked) {
-      const [matchesRes, segmentsRes] = await Promise.all([
-        supabase
-          .from("matches")
-          .select("*")
-          .eq("show_id", show.id)
-          .order("match_number", { ascending: true }),
-        supabase
-          .from("segments")
-          .select("*")
-          .eq("show_id", show.id)
-          .order("segment_number", { ascending: true }),
-      ]);
+      try {
+        const { matches, segments } = await fetchShowCard(show.id);
 
-      const cardError = matchesRes.error || segmentsRes.error;
-      if (cardError) {
+        if (matches.length > 0) {
+          nextMatches = formatStoredMatches(matches);
+        }
+        if (segments.length > 0) {
+          nextSegments = segments.map((segment) => ({
+            ...segment,
+            title: segment.title || "",
+            description: segment.description || "",
+            selected_wrestlers: segment.wrestler_ids || [""],
+          }));
+        }
+      } catch (cardError) {
         console.error("Failed to load booking:", cardError.message);
         alert("Could not load matches and segments for this show.");
         return;
       }
-
-      if (matchesRes.data?.length) {
-        nextMatches = matchesRes.data.map((m) => {
-          const matchType = m.match_type || "1v1";
-          const teamStructure = mapWrestlersToTeams(
-            matchType,
-            m.wrestler_ids || [],
-          );
-          return {
-            ...m,
-            stipulation: m.stipulation || "",
-            match_type: matchType,
-            ...teamStructure,
-          };
-        });
-      } else {
-        nextMatches = Array.from(
-          { length: show.matches_count },
-          (_, index) => ({
-            match_number: index + 1,
-            stipulation: "",
-            match_type: "1v1",
-            team_a: [""],
-            team_b: [""],
-          }),
-        );
-      }
-
-      if (segmentsRes.data?.length) {
-        nextSegments = segmentsRes.data.map((s) => ({
-            ...s,
-            title: s.title || "",
-            description: s.description || "",
-            selected_wrestlers: s.wrestler_ids || [""],
-          }));
-      } else {
-        nextSegments = [
-          {
-            segment_number: 1,
-            title: "Open Promo",
-            description: "",
-            selected_wrestlers: [""],
-          },
-        ];
-      }
-    } else {
-      nextMatches = Array.from(
-        { length: show.matches_count },
-        (_, index) => ({
-          match_number: index + 1,
-          stipulation: "",
-          match_type: "1v1",
-          team_a: [""],
-          team_b: [""],
-        }),
-      );
-
-      nextSegments = [
-        {
-          segment_number: 1,
-          title: "Open Promo",
-          description: "",
-          selected_wrestlers: [""],
-        },
-      ];
     }
 
     setMatchesData(nextMatches);
@@ -376,19 +274,28 @@ function Calendar() {
     handleOpenBookingModal(show);
   };
 
-  const handleRemoveMatch = (index) => {
-    setMatchesData((current) => current.filter((_, idx) => idx !== index));
+  const removeCardItem = (type, index) => {
     setCardOrder((current) =>
       current
-        .filter((item) => item.type !== "match" || item.index !== index)
+        .filter((item) => item.type !== type || item.index !== index)
         .map((item) => ({
           ...item,
           index:
-            item.type === "match" && item.index > index
+            item.type === type && item.index > index
               ? item.index - 1
               : item.index,
         })),
     );
+  };
+
+  const handleRemoveMatch = (index) => {
+    setMatchesData((current) => current.filter((_, idx) => idx !== index));
+    removeCardItem("match", index);
+  };
+
+  const handleRemoveSegment = (index) => {
+    setSegmentsData((current) => current.filter((_, idx) => idx !== index));
+    removeCardItem("segment", index);
   };
 
   const handleMatchChange = (index, field, value) => {
@@ -405,55 +312,27 @@ function Calendar() {
     wrestlerIndex,
     wrestlerId,
   ) => {
-    const updated = [...matchesData];
-    const match = { ...updated[matchIndex] };
-    const teamArray = match[teamKey] ? [...match[teamKey]] : [];
-
-    teamArray[wrestlerIndex] = wrestlerId;
-    match[teamKey] = teamArray;
-    updated[matchIndex] = match;
-
-    setMatchesData(updated);
-  };
-
-  const handleRemoveSegment = (index) => {
-    setSegmentsData((current) => current.filter((_, idx) => idx !== index));
-    setCardOrder((current) =>
-      current
-        .filter((item) => item.type !== "segment" || item.index !== index)
-        .map((item) => ({
-          ...item,
-          index:
-            item.type === "segment" && item.index > index
-              ? item.index - 1
-              : item.index,
-        })),
+    setMatchesData((current) =>
+      current.map((match, index) => {
+        if (index !== matchIndex) return match;
+        const teamArray = match[teamKey] ? [...match[teamKey]] : [];
+        teamArray[wrestlerIndex] = wrestlerId;
+        return { ...match, [teamKey]: teamArray };
+      }),
     );
   };
 
   const handleAddCard = (type, afterIndex) => {
-    const newIndex =
-      type === "match" ? matchesData.length : segmentsData.length;
-    const newItem =
-      type === "match"
-        ? {
-            match_number: newIndex + 1,
-            stipulation: "",
-            match_type: "1v1",
-            team_a: [""],
-            team_b: [""],
-          }
-        : {
-            segment_number: newIndex + 1,
-            title: "",
-            description: "",
-            selected_wrestlers: [""],
-          };
+    const isMatch = type === "match";
+    const newIndex = isMatch ? matchesData.length : segmentsData.length;
 
-    if (type === "match") {
-      setMatchesData((current) => [...current, newItem]);
+    if (isMatch) {
+      setMatchesData((current) => [...current, createEmptyMatch(newIndex + 1)]);
     } else {
-      setSegmentsData((current) => [...current, newItem]);
+      setSegmentsData((current) => [
+        ...current,
+        createEmptySegment(newIndex + 1),
+      ]);
     }
 
     setCardOrder((current) => {
@@ -553,26 +432,19 @@ function Calendar() {
 
     cardOrder.forEach((card, cardIndex) => {
       if (card.type === "match") {
-        const m = matchesData[card.index];
-        if (!m) return;
+        const match = matchesData[card.index];
+        if (!match) return;
 
-        const allWrestlerIds = m.participants
-          ? m.participants
-          : [
-              ...(m.team_a || []),
-              ...(m.team_b || []),
-              ...(m.team_c || []),
-              ...(m.team_d || []),
-              ...(m.team_e || []),
-              ...(m.team_f || []),
-            ];
+        const allWrestlerIds =
+          match.participants ||
+          TEAM_KEYS.flatMap((teamKey) => match[teamKey] || []);
 
         matchesPayload.push({
           show_id: activeShow.id,
           match_number: ++matchNumber,
           card_order: cardIndex + 1,
-          stipulation: m.stipulation || "",
-          match_type: m.match_type || "1v1",
+          stipulation: match.stipulation || "",
+          match_type: match.match_type || "1v1",
           wrestler_ids: allWrestlerIds.filter(Boolean),
           user_id: user.id,
         });
@@ -624,68 +496,42 @@ function Calendar() {
 
     if (showUpdateError) {
       alert("Could not update show status: " + showUpdateError.message);
-    } else {
-      setShows(
-        shows.map((s) =>
-          s.id === activeShow.id
-            ? { ...s, is_booked: true, matches_count: matchesData.length }
-            : s,
-        ),
-      );
-      setShowBookingModal(false);
+      return;
     }
+
+    setShows((prev) =>
+      prev.map((show) =>
+        show.id === activeShow.id
+          ? { ...show, is_booked: true, matches_count: matchesData.length }
+          : show,
+      ),
+    );
+    setShowBookingModal(false);
   };
 
   const handleOpenViewModal = async (show) => {
     setActiveShow(show);
 
-    const [matchesRes, segmentsRes] = await Promise.all([
-      supabase
-        .from("matches")
-        .select("*")
-        .eq("show_id", show.id)
-        .order("match_number", { ascending: true }),
-      supabase
-        .from("segments")
-        .select("*")
-        .eq("show_id", show.id)
-        .order("segment_number", { ascending: true }),
-    ]);
-
-    const queryError = matchesRes.error || segmentsRes.error;
-    if (queryError) {
+    try {
+      const { matches, segments } = await fetchShowCard(show.id);
+      const formattedMatches = formatStoredMatches(matches);
+      setMatchesData(formattedMatches);
+      setSegmentsData(segments);
+      setCardOrder(createCardOrder(formattedMatches, segments));
+      setShowViewModal(true);
+    } catch (queryError) {
       console.error("Failed to load show card:", queryError.message);
       alert("Could not load this show's card.");
-      return;
     }
-
-    const formattedMatches = (matchesRes.data || []).map((m) => {
-      const matchType = m.match_type || "1v1";
-      const teamStructure = mapWrestlersToTeams(
-        matchType,
-        m.wrestler_ids || [],
-      );
-      return {
-        ...m,
-        match_type: matchType,
-        stipulation: m.stipulation || "",
-        ...teamStructure,
-      };
-    });
-    const formattedSegments = segmentsRes.data || [];
-    setMatchesData(formattedMatches);
-    setSegmentsData(formattedSegments);
-    setCardOrder(createCardOrder(formattedMatches, formattedSegments));
-
-    setShowViewModal(true);
   };
 
-  if (loading)
+  if (loading) {
     return (
-      <div aria-busy="true" style={{ textAlign: "center", padding: "2rem", color: "white" }}>
+      <div aria-busy="true" className={styles.loadingState}>
         <LoadingSpinner />
       </div>
     );
+  }
 
   return (
     <>
@@ -698,11 +544,11 @@ function Calendar() {
             {loadError}
           </p>
         )}
+
         <div className={styles.calendarHeader}>
           <button
             type="button"
             onClick={prevMonth}
-            style={{ color: "white" }}
             aria-label="Previous month"
           >
             <IoIosArrowBack />
@@ -710,33 +556,28 @@ function Calendar() {
           <h1 id="calendar-title" aria-live="polite">
             {MONTHS[currentMonthIndex]} {currentYear}
           </h1>
-          <button
-            type="button"
-            onClick={nextMonth}
-            style={{ color: "white" }}
-            aria-label="Next month"
-          >
+          <button type="button" onClick={nextMonth} aria-label="Next month">
             <IoIosArrowForward />
           </button>
         </div>
 
         <div className={styles.calendarWeekdays}>
-          {WEEK_DAYS.map((day, index) => (
-            <div key={index} className={styles.weekday}>
+          {WEEK_DAYS.map((day) => (
+            <div key={day} className={styles.weekday}>
               {day}
             </div>
           ))}
         </div>
 
         <div className={styles.calendarDays}>
-          {daysArray.map((dayNumber) => {
+          {CALENDAR_DAYS.map((dayNumber) => {
             const isSelected = selectedDay === dayNumber;
             const dateKey = formatDateKey(
               currentYear,
               currentMonthIndex,
               dayNumber,
             );
-            const dayShow = shows.find((s) => s.date === dateKey);
+            const dayShow = shows.find((show) => show.date === dateKey);
 
             return (
               <div
@@ -762,9 +603,7 @@ function Calendar() {
                       type="button"
                       className={styles.deleteCardBtn}
                       aria-label={`Delete show on day ${dayNumber}`}
-                      onClick={() => {
-                        handleDeleteShow(dayShow.id);
-                      }}
+                      onClick={() => handleDeleteShow(dayShow.id)}
                     >
                       ×
                     </button>
@@ -798,18 +637,14 @@ function Calendar() {
                         <button
                           type="button"
                           className={styles.actionBtn}
-                          onClick={() => {
-                            handleOpenViewModal(dayShow);
-                          }}
+                          onClick={() => handleOpenViewModal(dayShow)}
                         >
                           View
                         </button>
                         <button
                           type="button"
                           className={`${styles.actionBtn} ${styles.editBtn}`}
-                          onClick={() => {
-                            handleOpenBookingModal(dayShow);
-                          }}
+                          onClick={() => handleOpenBookingModal(dayShow)}
                         >
                           Edit
                         </button>
@@ -818,9 +653,7 @@ function Calendar() {
                       <button
                         type="button"
                         className={styles.actionBtn}
-                        onClick={() => {
-                          handleOpenBookingModal(dayShow);
-                        }}
+                        onClick={() => handleOpenBookingModal(dayShow)}
                       >
                         Book
                       </button>
@@ -846,7 +679,6 @@ function Calendar() {
             className={styles.selectedInfo}
             role="status"
             aria-live="polite"
-            style={{ color: "rgb(201, 197, 197)" }}
           >
             Selected day:{" "}
             <strong>
@@ -904,5 +736,3 @@ function Calendar() {
     </>
   );
 }
-
-export default Calendar;

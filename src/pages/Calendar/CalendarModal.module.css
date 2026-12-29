@@ -1,9 +1,6 @@
 .modalOverlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   background-color: rgba(0, 0, 0, 0.75);
   display: flex;
   justify-content: center;
@@ -19,7 +16,6 @@
   border-radius: 0.5rem;
   width: 90%;
   max-width: 550px;
-  box-sizing: border-box;
   max-height: 85vh;
   overflow-y: auto;
   display: flex;
@@ -35,53 +31,25 @@
   gap: 0.6rem;
 }
 
-.mobileWrestlerInput {
-  display: none;
-}
-
-@media (max-width: 600px) {
-  .desktopWrestlerSelect {
-    display: none;
-  }
-
-  .mobileWrestlerInput {
-    display: block;
-  }
-
-  .cardItemHeader {
-    align-items: flex-start;
-  }
-
-  .cardItemControls {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-
-  .cardItemControls button,
-  .insertCardActions button {
-    flex: 1 1 auto;
-    min-height: 2.5rem;
-  }
-
-  .matchTeam {
-    min-width: 100%;
-  }
-
-  .versus {
-    width: 100%;
-    text-align: center;
-  }
-
-  .rumbleGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .modalContent h3,
 .modalContent h4,
 .modalContent h5 {
   margin: 0;
   color: #ffffff;
+}
+
+.centeredHeading {
+  display: flex;
+  justify-content: center;
+}
+
+.entriesList {
+  margin-top: 5px;
+  padding-left: 20px;
+}
+
+.mobileWrestlerInput {
+  display: none;
 }
 
 /* Modal inputs, selects, and textareas */
@@ -110,6 +78,11 @@
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 1rem;
+}
+
+.modalFooterActions {
+  margin-top: 20px;
+  gap: 10px;
 }
 
 .modalActions button {
@@ -244,25 +217,48 @@
   background-color: rgb(19, 13, 13);
 }
 
-.addShow {
-  padding: 0.6rem;
-  color: white;
-  background-color: #d7182a;
-  border: none;
-  border-radius: 0.25rem;
-  cursor: pointer;
-  font-weight: bold;
-  transition: background-color 0.3s ease;
-}
-
-.addShow:hover {
-  background-color: rgb(19, 13, 13);
-}
-
 .btnCancel {
   background-color: gray !important;
 }
 
 .btnCancel:hover {
   background-color: rgb(105, 103, 103) !important;
+}
+
+@media (max-width: 600px) {
+  .desktopWrestlerSelect {
+    display: none;
+  }
+
+  .mobileWrestlerInput {
+    display: block;
+  }
+
+  .cardItemHeader {
+    align-items: flex-start;
+  }
+
+  .cardItemControls {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .cardItemControls button,
+  .insertCardActions button {
+    flex: 1 1 auto;
+    min-height: 2.5rem;
+  }
+
+  .matchTeam {
+    min-width: 100%;
+  }
+
+  .versus {
+    width: 100%;
+    text-align: center;
+  }
+
+  .rumbleGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
