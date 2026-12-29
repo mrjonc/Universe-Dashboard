@@ -99,7 +99,7 @@
 /* Weekdays */
 .calendarWeekdays {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   text-align: center;
   font-weight: normal;
   color: var(--text-muted);
@@ -111,13 +111,14 @@
 /* Calendar grid */
 .calendarDays {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
 }
 
 /* Day cell */
 .dayCell {
   position: relative;
+  min-width: 0;
   aspect-ratio: 1;
   background: rgba(34, 29, 31, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.07);
@@ -177,6 +178,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 17px;
   height: 17px;
   border-radius: 50%;
@@ -379,7 +381,7 @@
 .mobileMenuBtn {
   display: none;
   position: absolute;
-  right: 1px;
+  right: 2px;
   bottom: 2px;
   z-index: 2;
   align-items: center;
@@ -388,7 +390,7 @@
   border: none;
   background: transparent;
   color: rgba(255, 255, 255, 0.78);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   line-height: 1;
   cursor: pointer;
 }
@@ -539,30 +541,32 @@
   }
 
   .calendarDays {
-    gap: 4px;
+    gap: 3px;
   }
 
   .dayCell {
-    padding: 4px;
+    aspect-ratio: auto;
+    min-height: 64px;
+    padding: 4px 3px;
     border-radius: 0.45rem;
-    min-height: 60px;
   }
 
   .dayHeader {
-    min-height: 14px;
+    min-height: 15px;
+    gap: 2px;
   }
 
   .selectDay {
-    min-width: 1.1rem;
-    min-height: 1.1rem;
-    font-size: 0.7rem;
+    min-width: 1rem;
+    min-height: 1rem;
+    font-size: 0.68rem;
     padding: 0;
   }
 
   .completedTick {
-    width: 12px;
-    height: 12px;
-    font-size: 0.52rem;
+    width: 13px;
+    height: 13px;
+    font-size: 0.55rem;
   }
 
   .headerAddBtn,
@@ -577,13 +581,12 @@
 
   .showContent {
     justify-content: center;
-    padding-top: 0;
-    padding-bottom: 4px;
+    padding: 2px 6px 4px 0;
   }
 
   .brandIcon {
-    max-width: 30px;
-    max-height: 26px;
+    max-width: 28px;
+    max-height: 24px;
   }
 
   .multiShowLogos {
