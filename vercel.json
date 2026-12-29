@@ -1,4 +1,5 @@
 {
+  "ignoreCommand": "sh -c 'case \"$VERCEL_GIT_COMMIT_MESSAGE\" in *\"[skip ci]\"*) exit 0 ;; *) exit 1 ;; esac'",
   "rewrites": [
     {
       "source": "/(.*)",

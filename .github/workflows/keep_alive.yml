@@ -4,6 +4,15 @@ on:
   schedule:
     - cron: "0 0 * * 2,5"
   workflow_dispatch:
+    inputs:
+      force_keepalive_commit:
+        description: "Forçar commit vazio para testar o reset de atividade do repositório"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
   ping-supabase:
@@ -11,6 +20,43 @@ jobs:
     steps:
       - name: Ping Supabase REST API
         run: |
-          curl -s -X GET "${{ secrets.SUPABASE_URL }}/rest/v1/brands?select=count&limit=1" \
+          response_code=$(curl -sS -o /dev/null -w "%{http_code}" -X GET \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/brands?select=count&limit=1" \
             -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}"
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}")
+
+          echo "Supabase ping HTTP status: $response_code"
+
+          if [ "$response_code" -lt 200 ] || [ "$response_code" -ge 300 ]; then
+            echo "Erro ao fazer ping no Supabase (HTTP $response_code)"
+            exit 1
+          fi
+
+      - name: Checkout repository
+        if: ${{ !cancelled() }}
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Keep repository active (avoid 60-day schedule disable)
+        if: ${{ !cancelled() }}
+        env:
+          INACTIVITY_THRESHOLD_DAYS: 45
+          FORCE_COMMIT: ${{ inputs.force_keepalive_commit || false }}
+        run: |
+          last_commit_ts=$(git log -1 --format=%ct)
+          now_ts=$(date +%s)
+          days_elapsed=$(( (now_ts - last_commit_ts) / 86400 ))
+
+          echo "Dias desde o último commit: $days_elapsed (limite: $INACTIVITY_THRESHOLD_DAYS)"
+
+          if [ "$FORCE_COMMIT" = "true" ] || [ "$days_elapsed" -ge "$INACTIVITY_THRESHOLD_DAYS" ]; then
+            echo "Criando commit vazio para manter o workflow agendado ativo..."
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "chore: keep scheduled workflow active [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+            echo "Commit de manutenção enviado com sucesso."
+          else
+            echo "Repositório ainda está ativo. Nenhum commit necessário."
+          fi
