@@ -1,9 +1,8 @@
 .container {
-  padding: 2rem 1rem;
+  padding: 2rem 1rem 3rem;
   width: 100%;
   max-width: 1400px;
   margin: 0 auto;
-  box-sizing: border-box;
   color: #fff;
   font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
   letter-spacing: 0.5px;
@@ -11,75 +10,80 @@
 
 .title {
   text-align: center;
-  margin-bottom: 2.5rem;
+  margin-bottom: 2rem;
   font-size: 2.5rem;
   text-transform: uppercase;
   color: #fff;
-  text-shadow: 0 0 15px rgba(229, 25, 45, 0.6);
+  text-shadow: 0 0 18px rgba(229, 25, 45, 0.55);
 }
 
-/* ===================================
-   Tabs and top-level buttons
-   =================================== */
-.tabsContainer {
+/* Segmented tabs + primary add CTA */
+.controlsBar {
   display: flex;
   justify-content: center;
+  align-items: center;
   gap: 1rem;
   margin-bottom: 2.5rem;
   flex-wrap: wrap;
 }
 
+.tabsContainer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+}
+
 .tabButton {
-  padding: 0.6rem 1.2rem;
-  font-size: 1rem;
-  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  padding: 0.55rem 1.35rem;
+  font-size: 0.88rem;
+  font-family: system-ui, sans-serif;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.05em;
   cursor: pointer;
-  border-radius: 6px;
-  background-color: #120e0f;
-  color: #aaa;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  transition: all 0.2s ease;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  border: none;
 }
 
 .tabButton:hover {
-  background-color: #1d191a;
+  background-color: rgba(255, 255, 255, 0.08);
   color: #fff;
-  border-color: rgba(215, 24, 42, 0.5);
 }
 
 .tabButtonActive {
-  background: #d7182a;
+  background: linear-gradient(135deg, var(--accent), #be1222);
   color: #fff;
-  border-color: #d7182a;
-  box-shadow: 0 0 12px rgba(215, 24, 42, 0.4);
+  box-shadow: 0 3px 12px var(--accent-glow);
 }
 
 .addButton {
-  padding: 0.6rem 1.2rem;
-  font-size: 1rem;
-  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  padding: 0.65rem 1.25rem;
+  font-size: 0.88rem;
+  font-family: system-ui, sans-serif;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.04em;
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: 999px;
   border: none;
-  background: #d7182a;
+  background: linear-gradient(135deg, var(--secondary), #1d4ed8);
   color: #fff;
-  box-shadow: 0 2px 6px rgba(215, 24, 42, 0.3);
-  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
 }
 
 .addButton:hover {
-  background: #b51221;
+  background: linear-gradient(135deg, var(--secondary-hover), var(--secondary));
   transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(215, 24, 42, 0.5);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.48);
 }
 
-/* ===================================
-   Section and heading layout
-   =================================== */
+/* Section and heading layout */
 .section {
   margin-bottom: 3.5rem;
 }
@@ -89,8 +93,8 @@
   align-items: center;
   justify-content: center;
   gap: 1rem;
-  border-bottom: 2px solid rgba(255, 255, 255, 0.1);
-  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 0.85rem;
   margin-bottom: 2rem;
   position: relative;
   flex-wrap: wrap;
@@ -99,11 +103,11 @@
 .brandHeader::after {
   content: "";
   position: absolute;
-  bottom: -2px;
+  bottom: -1px;
   width: 120px;
   height: 2px;
-  background: #d7182a;
-  box-shadow: 0 0 8px #d7182a;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
 }
 
 .brandHeaderTitle {
@@ -118,7 +122,7 @@
 .freeAgentTitle {
   text-transform: uppercase;
   margin: 0;
-  color: #aaa;
+  color: var(--text-secondary);
   font-size: 1.5rem;
   letter-spacing: 1px;
   text-align: center;
@@ -135,7 +139,7 @@
 .grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 1.8rem;
+  gap: 1.6rem;
   justify-content: center;
   width: 100%;
 }
@@ -148,12 +152,12 @@
 
 @media (max-width: 600px) {
   .container {
-    padding: 1rem 0.5rem;
+    padding: 1rem 0.6rem 2rem;
   }
 
   .title {
-    font-size: 1.8rem;
-    margin-bottom: 1.5rem;
+    font-size: 1.85rem;
+    margin-bottom: 1.25rem;
   }
 
   .grid {
@@ -162,6 +166,6 @@
 
   .brandHeaderTitle,
   .freeAgentTitle {
-    font-size: 1.2rem;
+    font-size: 1.25rem;
   }
 }

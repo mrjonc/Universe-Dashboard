@@ -51,3 +51,13 @@ apply
 after the championship migration. Existing cards without a saved mixed order
 continue to display matches first, followed by segments; saving them records
 their new order.
+
+## Show completion, managers, winners, multi-show days, and championship history
+
+Apply
+[`supabase/migrations/20261229000000_universe_booking_and_reigns.sql`](./supabase/migrations/20261229000000_universe_booking_and_reigns.sql)
+in Supabase to enable:
+
+- Marking shows as completed (`shows.is_completed`) and scheduling multiple shows on the same day per user
+- Saving match managers (`matches.managers`) and match winners (`matches.winner_team`, `matches.winner_ids`)
+- Per-user championship reign history (`championship_reigns`) with automatic Universe 28-day calendar duration calculation and Row Level Security

@@ -1,7 +1,9 @@
 import { Fragment, useMemo } from "react";
 import AccessibleDialog from "../../components/AccessibleDialog.jsx";
 import {
+  getCurrentWinnerSelectValue,
   getMatchTeams,
+  getMatchWinnerOptions,
   MATCH_TYPES,
   RUMBLE_MATCH_TYPES,
 } from "./calendarHelpers.js";
@@ -21,6 +23,10 @@ export default function BookingModal({
   onRemoveMatch,
   onMatchChange,
   onTeamWrestlerSelect,
+  onAddManager,
+  onManagerChange,
+  onRemoveManager,
+  onMatchWinnerChange,
   onRemoveSegment,
   onSegmentChange,
   onSegmentWrestlerSelect,
@@ -31,6 +37,19 @@ export default function BookingModal({
       [...wrestlers].sort((a, b) => (a.name || "").localeCompare(b.name || "")),
     [wrestlers],
   );
+
+  const handleManagerInputChange = (matchIndex, teamKey, managerIdx, rawName) => {
+    const matched = sortedWrestlers.find(
+      (wrestler) =>
+        wrestler.name?.toLocaleLowerCase() ===
+        rawName.trim().toLocaleLowerCase(),
+    );
+
+    onManagerChange(matchIndex, teamKey, managerIdx, {
+      wrestlerId: matched ? String(matched.id) : null,
+      name: matched ? matched.name : rawName,
+    });
+  };
 
   return (
     <AccessibleDialog
@@ -56,6 +75,9 @@ export default function BookingModal({
         const matchConfig = match
           ? getMatchTeams(match.match_type || "1v1")
           : null;
+        const winnerOptions = match
+          ? getMatchWinnerOptions(match, sortedWrestlers)
+          : [];
 
         return (
           <Fragment key={`${card.type}-${card.index}`}>
@@ -67,22 +89,25 @@ export default function BookingModal({
                 <div className={styles.cardItemControls}>
                   <button
                     type="button"
+                    className={styles.controlMoveBtn}
                     aria-label={`Move ${card.type} ${itemNumber} up`}
                     onClick={() => onMoveCard(cardIndex, -1)}
                     disabled={cardIndex === 0}
                   >
-                    Move up
+                    ↑ Up
                   </button>
                   <button
                     type="button"
+                    className={styles.controlMoveBtn}
                     aria-label={`Move ${card.type} ${itemNumber} down`}
                     onClick={() => onMoveCard(cardIndex, 1)}
                     disabled={cardIndex === cardOrder.length - 1}
                   >
-                    Move down
+                    ↓ Down
                   </button>
                   <button
                     type="button"
+                    className={styles.controlDeleteBtn}
                     aria-label={`Delete ${card.type} ${itemNumber}`}
                     onClick={() =>
                       isMatch
@@ -173,37 +198,109 @@ export default function BookingModal({
                     </div>
                   ) : (
                     <div className={styles.matchTeams}>
-                      {matchConfig.map((team, teamIndex) => (
-                        <Fragment key={team.key}>
-                          <div className={styles.matchTeam}>
-                            <strong>{team.label}</strong>
-                            {Array.from({ length: team.size }).map(
-                              (_, wIdx) => (
-                                <WrestlerPicker
-                                  id={`match-${card.index}-${team.key}-wrestler-${wIdx}`}
-                                  label={`${team.label}, wrestler ${wIdx + 1}, match ${itemNumber}`}
-                                  key={wIdx}
-                                  value={String(match[team.key]?.[wIdx] || "")}
-                                  wrestlers={sortedWrestlers}
-                                  onChange={(wrestlerId) =>
-                                    onTeamWrestlerSelect(
-                                      card.index,
-                                      team.key,
-                                      wIdx,
-                                      wrestlerId,
-                                    )
+                      {matchConfig.map((team, teamIndex) => {
+                        const teamManagers = match.managers?.[team.key] || [];
+
+                        return (
+                          <Fragment key={team.key}>
+                            <div className={styles.matchTeam}>
+                              <strong>{team.label}</strong>
+                              {Array.from({ length: team.size }).map(
+                                (_, wIdx) => (
+                                  <WrestlerPicker
+                                    id={`match-${card.index}-${team.key}-wrestler-${wIdx}`}
+                                    label={`${team.label}, wrestler ${wIdx + 1}, match ${itemNumber}`}
+                                    key={wIdx}
+                                    value={String(match[team.key]?.[wIdx] || "")}
+                                    wrestlers={sortedWrestlers}
+                                    onChange={(wrestlerId) =>
+                                      onTeamWrestlerSelect(
+                                        card.index,
+                                        team.key,
+                                        wIdx,
+                                        wrestlerId,
+                                      )
+                                    }
+                                  />
+                                ),
+                              )}
+
+                              <div className={styles.managersSection}>
+                                {teamManagers.map((manager, managerIdx) => (
+                                  <div
+                                    key={managerIdx}
+                                    className={styles.managerRow}
+                                  >
+                                    <input
+                                      type="text"
+                                      list="booking-managers-list"
+                                      aria-label={`Manager ${managerIdx + 1} for ${team.label}, match ${itemNumber}`}
+                                      placeholder="Manager (roster or custom)"
+                                      value={manager.name || ""}
+                                      onChange={(event) =>
+                                        handleManagerInputChange(
+                                          card.index,
+                                          team.key,
+                                          managerIdx,
+                                          event.target.value,
+                                        )
+                                      }
+                                    />
+                                    <button
+                                      type="button"
+                                      className={styles.removeManagerBtn}
+                                      aria-label={`Remove manager ${managerIdx + 1} from ${team.label}`}
+                                      onClick={() =>
+                                        onRemoveManager(
+                                          card.index,
+                                          team.key,
+                                          managerIdx,
+                                        )
+                                      }
+                                    >
+                                      ×
+                                    </button>
+                                  </div>
+                                ))}
+                                <button
+                                  type="button"
+                                  className={styles.addManagerBtn}
+                                  onClick={() =>
+                                    onAddManager(card.index, team.key)
                                   }
-                                />
-                              ),
+                                >
+                                  + Add manager
+                                </button>
+                              </div>
+                            </div>
+                            {teamIndex < matchConfig.length - 1 && (
+                              <span className={styles.versus}>VS</span>
                             )}
-                          </div>
-                          {teamIndex < matchConfig.length - 1 && (
-                            <span className={styles.versus}>VS</span>
-                          )}
-                        </Fragment>
-                      ))}
+                          </Fragment>
+                        );
+                      })}
                     </div>
                   )}
+
+                  <div className={styles.winnerField}>
+                    <label htmlFor={`match-${card.index}-winner`}>
+                      Winner (optional)
+                    </label>
+                    <select
+                      id={`match-${card.index}-winner`}
+                      value={getCurrentWinnerSelectValue(match)}
+                      onChange={(event) =>
+                        onMatchWinnerChange(card.index, event.target.value)
+                      }
+                    >
+                      <option value="">-- Not decided yet --</option>
+                      {winnerOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </>
               )}
 
@@ -280,6 +377,12 @@ export default function BookingModal({
         );
       })}
 
+      <datalist id="booking-managers-list">
+        {sortedWrestlers.map((wrestler) => (
+          <option key={wrestler.id} value={wrestler.name} />
+        ))}
+      </datalist>
+
       <div className={styles.insertCardActions}>
         <button
           type="button"
@@ -295,11 +398,13 @@ export default function BookingModal({
         </button>
       </div>
 
-      <div className={`${styles.modalActions} ${styles.modalFooterActions}`}>
+      <div
+        className={`${styles.modalActions} ${styles.modalFooterActions} ${styles.stickyFooter}`}
+      >
         <button type="button" onClick={onClose} className={styles.btnCancel}>
           Cancel
         </button>
-        <button type="button" onClick={onSave}>
+        <button type="button" onClick={onSave} className={styles.btnPrimary}>
           Save card
         </button>
       </div>

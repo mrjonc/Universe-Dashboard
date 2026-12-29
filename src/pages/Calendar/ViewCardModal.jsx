@@ -1,5 +1,12 @@
 import AccessibleDialog from "../../components/AccessibleDialog.jsx";
-import { TEAM_KEYS } from "./calendarHelpers.js";
+import {
+  getCurrentWinnerSelectValue,
+  getManagerDisplayName,
+  getMatchWinnerOptions,
+  getMatchWinnerSummary,
+  getWrestlerNameById,
+  TEAM_KEYS,
+} from "./calendarHelpers.js";
 import styles from "./CalendarModal.module.css";
 
 export default function ViewCardModal({
@@ -10,15 +17,10 @@ export default function ViewCardModal({
   wrestlers = [],
   onClose,
   onEdit,
+  onQuickWinnerChange,
+  onToggleShowCompleted,
+  updatingStatus = false,
 }) {
-  const getWrestlerName = (wrestlerId) => {
-    if (!wrestlerId) return "";
-    const match = wrestlers.find(
-      (item) => String(item.id) === String(wrestlerId),
-    );
-    return match ? match.name : "Unknown";
-  };
-
   const renderMatchParticipants = (match) => {
     const type = match.match_type || "1v1";
 
@@ -29,7 +31,9 @@ export default function ViewCardModal({
           <strong>Entries:</strong>
           <ol className={styles.entriesList}>
             {entries.map((wrestlerId, index) => (
-              <li key={index}>{getWrestlerName(wrestlerId) || "Empty"}</li>
+              <li key={index}>
+                {getWrestlerNameById(wrestlerId, wrestlers) || "Empty"}
+              </li>
             ))}
           </ol>
         </div>
@@ -38,8 +42,20 @@ export default function ViewCardModal({
 
     const activeTeams = TEAM_KEYS.map((key) => {
       const teamMembers = match[key] || [];
-      const names = teamMembers.map(getWrestlerName).filter(Boolean);
-      return names.length > 0 ? names.join(" & ") : null;
+      const names = teamMembers
+        .map((id) => getWrestlerNameById(id, wrestlers))
+        .filter(Boolean);
+
+      if (names.length === 0) return null;
+
+      const managerNames = (match.managers?.[key] || [])
+        .map((manager) => getManagerDisplayName(manager, wrestlers))
+        .filter(Boolean);
+
+      const managerLabel =
+        managerNames.length > 0 ? ` (w/ ${managerNames.join(", ")})` : "";
+
+      return `${names.join(" & ")}${managerLabel}`;
     }).filter(Boolean);
 
     if (activeTeams.length > 0) {
@@ -49,14 +65,16 @@ export default function ViewCardModal({
     if (match.wrestler_ids?.length >= 2) {
       return (
         <span>
-          {getWrestlerName(match.wrestler_ids[0])} vs{" "}
-          {getWrestlerName(match.wrestler_ids[1])}
+          {getWrestlerNameById(match.wrestler_ids[0], wrestlers)} vs{" "}
+          {getWrestlerNameById(match.wrestler_ids[1], wrestlers)}
         </span>
       );
     }
 
     return <em>No wrestlers assigned</em>;
   };
+
+  const isCompleted = Boolean(activeShow?.is_completed);
 
   return (
     <AccessibleDialog
@@ -65,9 +83,20 @@ export default function ViewCardModal({
       titleId="show-card-title"
       onClose={onClose}
     >
-      <h3 id="show-card-title" className={styles.centeredHeading}>
-        {activeShow?.events?.event_name || "Show card"}
-      </h3>
+      <div className={styles.viewHeader}>
+        <h3 id="show-card-title" className={styles.centeredHeading}>
+          {activeShow?.events?.event_name ||
+            activeShow?.events?.name ||
+            "Show card"}
+        </h3>
+        <span
+          className={`${styles.statusBadge} ${
+            isCompleted ? styles.statusCompleted : styles.statusBooked
+          }`}
+        >
+          {isCompleted ? "Completed" : "Booked"}
+        </span>
+      </div>
 
       <h4 className={styles.centeredHeading}>SHOW CARD</h4>
       {cardOrder.length === 0 ? (
@@ -82,6 +111,9 @@ export default function ViewCardModal({
             const match = matchesData[card.index];
             if (!match) return null;
 
+            const winnerSummary = getMatchWinnerSummary(match, wrestlers);
+            const winnerOptions = getMatchWinnerOptions(match, wrestlers);
+
             return (
               <div key={`match-${card.index}`} className={styles.matchBox}>
                 <h5>
@@ -93,6 +125,40 @@ export default function ViewCardModal({
                   </p>
                 )}
                 <div>{renderMatchParticipants(match)}</div>
+
+                {winnerSummary && (
+                  <p className={styles.winnerBanner}>
+                    <strong>
+                      {match.winner_team === "draw" ||
+                      match.winner_team === "no_contest"
+                        ? "Result:"
+                        : "Winner:"}
+                    </strong>{" "}
+                    {winnerSummary}
+                  </p>
+                )}
+
+                {onQuickWinnerChange && match.id && (
+                  <div className={styles.quickWinnerRow}>
+                    <label htmlFor={`view-match-${card.index}-winner`}>
+                      Set winner:
+                    </label>
+                    <select
+                      id={`view-match-${card.index}-winner`}
+                      value={getCurrentWinnerSelectValue(match)}
+                      onChange={(event) =>
+                        onQuickWinnerChange(card.index, event.target.value)
+                      }
+                    >
+                      <option value="">-- Not decided yet --</option>
+                      {winnerOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             );
           }
@@ -110,7 +176,7 @@ export default function ViewCardModal({
                 <p>
                   <strong>Participants:</strong>{" "}
                   {segmentWrestlers
-                    .map(getWrestlerName)
+                    .map((id) => getWrestlerNameById(id, wrestlers))
                     .filter(Boolean)
                     .join(", ")}
                 </p>
@@ -120,15 +186,37 @@ export default function ViewCardModal({
         })
       )}
 
-      <div className={`${styles.modalActions} ${styles.modalFooterActions}`}>
-        {onEdit && (
-          <button type="button" onClick={onEdit}>
-            Edit card
-          </button>
-        )}
-        <button type="button" onClick={onClose}>
+      <div
+        className={`${styles.modalActions} ${styles.modalFooterActions} ${styles.stickyFooter} ${styles.splitFooter}`}
+      >
+        <button type="button" onClick={onClose} className={styles.btnCancel}>
           Close
         </button>
+        <div className={styles.footerRightGroup}>
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className={styles.secondaryActionBtn}
+            >
+              Edit card
+            </button>
+          )}
+          {onToggleShowCompleted && (
+            <button
+              type="button"
+              disabled={updatingStatus}
+              className={isCompleted ? styles.btnReopen : styles.btnFinish}
+              onClick={() => onToggleShowCompleted(activeShow, !isCompleted)}
+            >
+              {updatingStatus
+                ? "Saving..."
+                : isCompleted
+                  ? "Reopen show"
+                  : "Finish show"}
+            </button>
+          )}
+        </div>
       </div>
     </AccessibleDialog>
   );

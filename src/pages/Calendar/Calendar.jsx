@@ -4,8 +4,13 @@ import { IoIosArrowBack, IoIosArrowForward } from "react-icons/io";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import { useAuth } from "../../context/useAuth.js";
 import { supabase } from "../../lib/supabaseClient.js";
+import {
+  getSavedCalendarPosition,
+  saveCalendarPosition,
+} from "../../lib/universeDate.js";
 import AddShowModal from "./AddShowModal.jsx";
 import BookingModal from "./BookingModal.jsx";
+import DayShowsModal from "./DayShowsModal.jsx";
 import ViewCardModal from "./ViewCardModal.jsx";
 import {
   CALENDAR_DAYS,
@@ -17,6 +22,10 @@ import {
   formatWrestlers,
   mapWrestlersToTeams,
   MONTHS,
+  normalizeManagers,
+  resolveWinnerUpdate,
+  sanitizeManagersForSave,
+  syncWinnerWithMatch,
   TEAM_KEYS,
   WEEK_DAYS,
 } from "./calendarHelpers.js";
@@ -29,22 +38,27 @@ function formatStoredMatches(matches = []) {
       ...match,
       stipulation: match.stipulation || "",
       match_type: matchType,
+      managers: normalizeManagers(match.managers),
+      winner_team: match.winner_team || null,
+      winner_ids: Array.isArray(match.winner_ids) ? match.winner_ids : [],
       ...mapWrestlersToTeams(matchType, match.wrestler_ids || []),
     };
   });
 }
 
-async function fetchShowCard(showId) {
+async function fetchShowCard(showId, userId) {
   const [matchesRes, segmentsRes] = await Promise.all([
     supabase
       .from("matches")
       .select("*")
       .eq("show_id", showId)
+      .eq("user_id", userId)
       .order("match_number", { ascending: true }),
     supabase
       .from("segments")
       .select("*")
       .eq("show_id", showId)
+      .eq("user_id", userId)
       .order("segment_number", { ascending: true }),
   ]);
 
@@ -59,9 +73,12 @@ async function fetchShowCard(showId) {
 
 export default function Calendar() {
   const { user } = useAuth();
+  const initialPosition = getSavedCalendarPosition(user?.id);
 
-  const [currentMonthIndex, setCurrentMonthIndex] = useState(0);
-  const [currentYear, setCurrentYear] = useState(2026);
+  const [currentMonthIndex, setCurrentMonthIndex] = useState(
+    initialPosition.monthIndex,
+  );
+  const [currentYear, setCurrentYear] = useState(initialPosition.year);
   const [selectedDay, setSelectedDay] = useState(null);
 
   const [shows, setShows] = useState([]);
@@ -73,7 +90,9 @@ export default function Calendar() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
+  const [dayShowsModalDay, setDayShowsModalDay] = useState(null);
   const [activeShow, setActiveShow] = useState(null);
+  const [updatingShowStatus, setUpdatingShowStatus] = useState(false);
 
   const [newBrandId, setNewBrandId] = useState("");
   const [newMatchesCount, setNewMatchesCount] = useState(3);
@@ -81,6 +100,22 @@ export default function Calendar() {
   const [matchesData, setMatchesData] = useState([]);
   const [segmentsData, setSegmentsData] = useState([]);
   const [cardOrder, setCardOrder] = useState([]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const saved = getSavedCalendarPosition(user.id);
+    setCurrentYear(saved.year);
+    setCurrentMonthIndex(saved.monthIndex);
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    saveCalendarPosition(user.id, {
+      year: currentYear,
+      monthIndex: currentMonthIndex,
+      day: selectedDay ?? undefined,
+    });
+  }, [user?.id, currentYear, currentMonthIndex, selectedDay]);
 
   const fetchInitialData = useCallback(async () => {
     if (!user) {
@@ -144,6 +179,7 @@ export default function Calendar() {
       setCurrentYear((year) => year - 1);
     }
     setSelectedDay(null);
+    setDayShowsModalDay(null);
   };
 
   const nextMonth = () => {
@@ -154,6 +190,7 @@ export default function Calendar() {
       setCurrentYear((year) => year + 1);
     }
     setSelectedDay(null);
+    setDayShowsModalDay(null);
   };
 
   const handleOpenAddModal = (dayNumber) => {
@@ -179,6 +216,7 @@ export default function Calendar() {
           brand_id: Number(targetBrandId),
           matches_count: Number(targetMatches),
           is_booked: false,
+          is_completed: false,
           user_id: user.id,
         },
       ])
@@ -202,6 +240,7 @@ export default function Calendar() {
   };
 
   const handleDeleteShow = async (showId) => {
+    if (!user) return;
     const show = shows.find((item) => item.id === showId);
     const eventName =
       show?.events?.event_name || show?.events?.name || "this show";
@@ -237,13 +276,14 @@ export default function Calendar() {
 
     setWrestlers(formatWrestlers(rosterWrestlers || []));
     setActiveShow(show);
+    setDayShowsModalDay(null);
 
     let nextMatches = createDefaultMatches(show.matches_count);
     let nextSegments = [createEmptySegment(1, "Open Promo")];
 
     if (show.is_booked) {
       try {
-        const { matches, segments } = await fetchShowCard(show.id);
+        const { matches, segments } = await fetchShowCard(show.id, user.id);
 
         if (matches.length > 0) {
           nextMatches = formatStoredMatches(matches);
@@ -300,9 +340,14 @@ export default function Calendar() {
 
   const handleMatchChange = (index, field, value) => {
     setMatchesData((current) =>
-      current.map((match, matchIndex) =>
-        matchIndex === index ? { ...match, [field]: value } : match,
-      ),
+      current.map((match, matchIndex) => {
+        if (matchIndex !== index) return match;
+        const updated = { ...match, [field]: value };
+        if (field === "match_type") {
+          return { ...updated, ...syncWinnerWithMatch(updated) };
+        }
+        return updated;
+      }),
     );
   };
 
@@ -317,8 +362,136 @@ export default function Calendar() {
         if (index !== matchIndex) return match;
         const teamArray = match[teamKey] ? [...match[teamKey]] : [];
         teamArray[wrestlerIndex] = wrestlerId;
-        return { ...match, [teamKey]: teamArray };
+        const updated = { ...match, [teamKey]: teamArray };
+        return { ...updated, ...syncWinnerWithMatch(updated) };
       }),
+    );
+  };
+
+  const handleAddManager = (matchIndex, teamKey) => {
+    setMatchesData((current) =>
+      current.map((match, index) => {
+        if (index !== matchIndex) return match;
+        const currentManagers = match.managers || {};
+        const teamManagers = currentManagers[teamKey] || [];
+        return {
+          ...match,
+          managers: {
+            ...currentManagers,
+            [teamKey]: [...teamManagers, { wrestlerId: null, name: "" }],
+          },
+        };
+      }),
+    );
+  };
+
+  const handleManagerChange = (matchIndex, teamKey, managerIdx, nextValue) => {
+    setMatchesData((current) =>
+      current.map((match, index) => {
+        if (index !== matchIndex) return match;
+        const currentManagers = match.managers || {};
+        const teamManagers = currentManagers[teamKey] || [];
+        return {
+          ...match,
+          managers: {
+            ...currentManagers,
+            [teamKey]: teamManagers.map((entry, idx) =>
+              idx === managerIdx ? nextValue : entry,
+            ),
+          },
+        };
+      }),
+    );
+  };
+
+  const handleRemoveManager = (matchIndex, teamKey, managerIdx) => {
+    setMatchesData((current) =>
+      current.map((match, index) => {
+        if (index !== matchIndex) return match;
+        const currentManagers = match.managers || {};
+        const teamManagers = (currentManagers[teamKey] || []).filter(
+          (_, idx) => idx !== managerIdx,
+        );
+        return {
+          ...match,
+          managers: {
+            ...currentManagers,
+            [teamKey]: teamManagers,
+          },
+        };
+      }),
+    );
+  };
+
+  const handleMatchWinnerChange = (matchIndex, selectedValue) => {
+    setMatchesData((current) =>
+      current.map((match, index) =>
+        index === matchIndex
+          ? { ...match, ...resolveWinnerUpdate(match, selectedValue) }
+          : match,
+      ),
+    );
+  };
+
+  const handleQuickWinnerChange = async (matchIndex, selectedValue) => {
+    if (!user) return;
+    const targetMatch = matchesData[matchIndex];
+    if (!targetMatch?.id) return;
+
+    const winnerPatch = resolveWinnerUpdate(targetMatch, selectedValue);
+
+    setMatchesData((current) =>
+      current.map((match, index) =>
+        index === matchIndex ? { ...match, ...winnerPatch } : match,
+      ),
+    );
+
+    const { error } = await supabase
+      .from("matches")
+      .update(winnerPatch)
+      .eq("id", targetMatch.id)
+      .eq("user_id", user.id);
+
+    if (error) {
+      console.error("Failed to save match winner:", error.message);
+      alert("Could not save match winner: " + error.message);
+      setMatchesData((current) =>
+        current.map((match, index) =>
+          index === matchIndex ? targetMatch : match,
+        ),
+      );
+    }
+  };
+
+  const handleToggleShowCompleted = async (show, nextCompleted) => {
+    if (!user || !show) return;
+    setUpdatingShowStatus(true);
+
+    const { error } = await supabase
+      .from("shows")
+      .update({ is_completed: nextCompleted })
+      .eq("id", show.id)
+      .eq("user_id", user.id);
+
+    setUpdatingShowStatus(false);
+
+    if (error) {
+      console.error("Failed to update show completion:", error.message);
+      alert(
+        `Could not update show status: ${error.message}. Apply the latest migration in Supabase if needed.`,
+      );
+      return;
+    }
+
+    setShows((prev) =>
+      prev.map((item) =>
+        item.id === show.id ? { ...item, is_completed: nextCompleted } : item,
+      ),
+    );
+    setActiveShow((prev) =>
+      prev && prev.id === show.id
+        ? { ...prev, is_completed: nextCompleted }
+        : prev,
     );
   };
 
@@ -397,25 +570,36 @@ export default function Calendar() {
   };
 
   const handleSaveBooking = async () => {
-    if (!activeShow) return;
+    if (!activeShow || !user) return;
 
-    const [matchesOrderCheck, segmentsOrderCheck] = await Promise.all([
-      supabase.from("matches").select("card_order").limit(0),
+    const [matchesSchemaCheck, segmentsSchemaCheck] = await Promise.all([
+      supabase
+        .from("matches")
+        .select("card_order, managers, winner_team, winner_ids")
+        .limit(0),
       supabase.from("segments").select("card_order").limit(0),
     ]);
-    const schemaError = matchesOrderCheck.error || segmentsOrderCheck.error;
+    const schemaError = matchesSchemaCheck.error || segmentsSchemaCheck.error;
     if (schemaError) {
-      console.error("Could not verify show-card order support:", schemaError);
+      console.error("Could not verify show-card schema support:", schemaError);
       alert(
-        `Could not save this card's order: ${schemaError.message}. Apply the show-card ordering migration in Supabase and try again.`,
+        `Could not save this card: ${schemaError.message}. Apply the latest Supabase migration and try again.`,
       );
       return;
     }
 
     if (activeShow.is_booked) {
       const [matchesDelete, segmentsDelete] = await Promise.all([
-        supabase.from("matches").delete().eq("show_id", activeShow.id),
-        supabase.from("segments").delete().eq("show_id", activeShow.id),
+        supabase
+          .from("matches")
+          .delete()
+          .eq("show_id", activeShow.id)
+          .eq("user_id", user.id),
+        supabase
+          .from("segments")
+          .delete()
+          .eq("show_id", activeShow.id)
+          .eq("user_id", user.id),
       ]);
       const deleteError = matchesDelete.error || segmentsDelete.error;
       if (deleteError) {
@@ -435,17 +619,22 @@ export default function Calendar() {
         const match = matchesData[card.index];
         if (!match) return;
 
+        const matchType = match.match_type || "1v1";
         const allWrestlerIds =
           match.participants ||
           TEAM_KEYS.flatMap((teamKey) => match[teamKey] || []);
+        const syncedWinner = syncWinnerWithMatch(match);
 
         matchesPayload.push({
           show_id: activeShow.id,
           match_number: ++matchNumber,
           card_order: cardIndex + 1,
           stipulation: match.stipulation || "",
-          match_type: match.match_type || "1v1",
+          match_type: matchType,
           wrestler_ids: allWrestlerIds.filter(Boolean),
+          managers: sanitizeManagersForSave(match.managers, matchType),
+          winner_team: syncedWinner.winner_team,
+          winner_ids: syncedWinner.winner_ids,
           user_id: user.id,
         });
       } else {
@@ -492,7 +681,8 @@ export default function Calendar() {
         is_booked: true,
         matches_count: matchesData.length,
       })
-      .eq("id", activeShow.id);
+      .eq("id", activeShow.id)
+      .eq("user_id", user.id);
 
     if (showUpdateError) {
       alert("Could not update show status: " + showUpdateError.message);
@@ -510,10 +700,12 @@ export default function Calendar() {
   };
 
   const handleOpenViewModal = async (show) => {
+    if (!user) return;
     setActiveShow(show);
+    setDayShowsModalDay(null);
 
     try {
-      const { matches, segments } = await fetchShowCard(show.id);
+      const { matches, segments } = await fetchShowCard(show.id, user.id);
       const formattedMatches = formatStoredMatches(matches);
       setMatchesData(formattedMatches);
       setSegmentsData(segments);
@@ -532,6 +724,14 @@ export default function Calendar() {
       </div>
     );
   }
+
+  const dayShowsForModal = dayShowsModalDay
+    ? shows.filter(
+        (show) =>
+          show.date ===
+          formatDateKey(currentYear, currentMonthIndex, dayShowsModalDay),
+      )
+    : [];
 
   return (
     <>
@@ -577,16 +777,26 @@ export default function Calendar() {
               currentMonthIndex,
               dayNumber,
             );
-            const dayShow = shows.find((show) => show.date === dateKey);
+            const dayShows = shows.filter((show) => show.date === dateKey);
+            const singleShow = dayShows.length === 1 ? dayShows[0] : null;
+            const allCompleted =
+              dayShows.length > 0 &&
+              dayShows.every((show) => Boolean(show.is_completed));
 
             return (
               <div
                 key={dayNumber}
-                className={`${styles.dayCell} ${dayShow ? styles.hasShow : ""} ${
+                className={`${styles.dayCell} ${
+                  dayShows.length > 0 ? styles.hasShow : ""
+                } ${allCompleted ? styles.completedShow : ""} ${
                   isSelected ? styles.selected : ""
                 }`}
                 role="group"
-                aria-label={`Day ${dayNumber} of ${MONTHS[currentMonthIndex]}${dayShow ? ", show scheduled" : ""}`}
+                aria-label={`Day ${dayNumber} of ${MONTHS[currentMonthIndex]}${
+                  dayShows.length > 0
+                    ? `, ${dayShows.length} show${dayShows.length > 1 ? "s" : ""} scheduled`
+                    : ""
+                }`}
               >
                 <div className={styles.dayHeader}>
                   <button
@@ -594,30 +804,58 @@ export default function Calendar() {
                     className={styles.selectDay}
                     aria-label={`Select day ${dayNumber} of ${MONTHS[currentMonthIndex]}`}
                     aria-pressed={isSelected}
-                    onClick={() => setSelectedDay(dayNumber)}
+                    onClick={() => {
+                      setSelectedDay(dayNumber);
+                      if (dayShows.length > 1) {
+                        setDayShowsModalDay(dayNumber);
+                      }
+                    }}
                   >
                     {dayNumber}
                   </button>
-                  {dayShow && (
-                    <button
-                      type="button"
-                      className={styles.deleteCardBtn}
-                      aria-label={`Delete show on day ${dayNumber}`}
-                      onClick={() => handleDeleteShow(dayShow.id)}
-                    >
-                      ×
-                    </button>
+
+                  {dayShows.length > 0 && (
+                    <div className={styles.dayHeaderActions}>
+                      {allCompleted && (
+                        <span
+                          className={styles.completedTick}
+                          title="Completed"
+                          aria-label="Show completed"
+                        >
+                          ✓
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        className={styles.headerAddBtn}
+                        aria-label={`Add another show on day ${dayNumber}`}
+                        title="Add another show"
+                        onClick={() => handleOpenAddModal(dayNumber)}
+                      >
+                        <TiPlus />
+                      </button>
+                      {singleShow && (
+                        <button
+                          type="button"
+                          className={styles.deleteCardBtn}
+                          aria-label={`Delete show on day ${dayNumber}`}
+                          onClick={() => handleDeleteShow(singleShow.id)}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
 
-                {dayShow ? (
+                {singleShow ? (
                   <div className={styles.showContent}>
-                    {dayShow.events?.image_url && (
+                    {singleShow.events?.image_url && (
                       <img
-                        src={dayShow.events.image_url}
+                        src={singleShow.events.image_url}
                         alt={
-                          dayShow.events.event_name ||
-                          dayShow.events.name ||
+                          singleShow.events.event_name ||
+                          singleShow.events.name ||
                           "Event"
                         }
                         className={styles.brandIcon}
@@ -626,25 +864,25 @@ export default function Calendar() {
 
                     <small
                       className={styles.matchesCount}
-                      aria-label={`${dayShow.matches_count} matches`}
+                      aria-label={`${singleShow.matches_count} matches`}
                     >
-                      {dayShow.matches_count}{" "}
+                      {singleShow.matches_count}{" "}
                       <span className={styles.matchesLabel}>MATCHES</span>
                     </small>
 
-                    {dayShow.is_booked ? (
+                    {singleShow.is_booked ? (
                       <div className={styles.actionGroup}>
                         <button
                           type="button"
-                          className={styles.actionBtn}
-                          onClick={() => handleOpenViewModal(dayShow)}
+                          className={`${styles.actionBtn} ${styles.viewBtn}`}
+                          onClick={() => handleOpenViewModal(singleShow)}
                         >
                           View
                         </button>
                         <button
                           type="button"
                           className={`${styles.actionBtn} ${styles.editBtn}`}
-                          onClick={() => handleOpenBookingModal(dayShow)}
+                          onClick={() => handleOpenBookingModal(singleShow)}
                         >
                           Edit
                         </button>
@@ -653,11 +891,53 @@ export default function Calendar() {
                       <button
                         type="button"
                         className={styles.actionBtn}
-                        onClick={() => handleOpenBookingModal(dayShow)}
+                        onClick={() => handleOpenBookingModal(singleShow)}
                       >
                         Book
                       </button>
                     )}
+                  </div>
+                ) : dayShows.length > 1 ? (
+                  <div className={styles.showContent}>
+                    <div className={styles.multiShowLogos}>
+                      {dayShows.slice(0, 3).map((show) =>
+                        show.events?.image_url ? (
+                          <img
+                            key={show.id}
+                            src={show.events.image_url}
+                            alt={
+                              show.events.event_name ||
+                              show.events.name ||
+                              "Event"
+                            }
+                            className={styles.multiBrandIcon}
+                          />
+                        ) : (
+                          <span key={show.id} className={styles.multiShowDot}>
+                            {(show.events?.event_name || show.events?.name || "S").slice(
+                              0,
+                              3,
+                            )}
+                          </span>
+                        ),
+                      )}
+                    </div>
+
+                    <small className={styles.matchesCount}>
+                      {dayShows.length}{" "}
+                      <span className={styles.matchesLabel}>SHOWS</span>
+                    </small>
+
+                    <button
+                      type="button"
+                      className={`${styles.actionBtn} ${styles.viewBtn}`}
+                      onClick={() => {
+                        setSelectedDay(dayNumber);
+                        setDayShowsModalDay(dayNumber);
+                      }}
+                    >
+                      Shows
+                    </button>
                   </div>
                 ) : (
                   <button
@@ -682,11 +962,29 @@ export default function Calendar() {
           >
             Selected day:{" "}
             <strong>
-              {selectedDay} {MONTHS[currentMonthIndex]}
+              {selectedDay} {MONTHS[currentMonthIndex]} {currentYear}
             </strong>
           </div>
         )}
       </section>
+
+      {dayShowsModalDay !== null && (
+        <DayShowsModal
+          dayNumber={dayShowsModalDay}
+          monthName={MONTHS[currentMonthIndex]}
+          year={currentYear}
+          shows={dayShowsForModal}
+          onClose={() => setDayShowsModalDay(null)}
+          onAddShow={() => {
+            const targetDay = dayShowsModalDay;
+            setDayShowsModalDay(null);
+            handleOpenAddModal(targetDay);
+          }}
+          onOpenBooking={handleOpenBookingModal}
+          onOpenView={handleOpenViewModal}
+          onDeleteShow={handleDeleteShow}
+        />
+      )}
 
       {showAddModal && (
         <AddShowModal
@@ -715,6 +1013,10 @@ export default function Calendar() {
           onRemoveMatch={handleRemoveMatch}
           onMatchChange={handleMatchChange}
           onTeamWrestlerSelect={handleTeamWrestlerSelect}
+          onAddManager={handleAddManager}
+          onManagerChange={handleManagerChange}
+          onRemoveManager={handleRemoveManager}
+          onMatchWinnerChange={handleMatchWinnerChange}
           onRemoveSegment={handleRemoveSegment}
           onSegmentChange={handleSegmentChange}
           onSegmentWrestlerSelect={handleSegmentWrestlerSelect}
@@ -731,6 +1033,9 @@ export default function Calendar() {
           wrestlers={wrestlers}
           onClose={() => setShowViewModal(false)}
           onEdit={() => handleOpenEditModal(activeShow)}
+          onQuickWinnerChange={handleQuickWinnerChange}
+          onToggleShowCompleted={handleToggleShowCompleted}
+          updatingStatus={updatingShowStatus}
         />
       )}
     </>

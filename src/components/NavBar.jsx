@@ -22,50 +22,60 @@ export default function NavBar() {
   const closeMenu = () => setIsOpen(false);
 
   return (
-    <nav className={styles.navbar} aria-label="Main navigation">
-      <img
-        src="/wwe_universe.png"
-        alt="WWE Universe logo"
-        width="150"
-        className={styles.logo}
-      />
-
-      <button
-        type="button"
-        className={styles.menuToggle}
-        onClick={() => setIsOpen((open) => !open)}
-        aria-label={isOpen ? "Close menu" : "Open menu"}
-        aria-expanded={isOpen}
-        aria-controls="primary-navigation"
-      >
-        {isOpen ? "✕" : "☰"}
-      </button>
-
-      <div
-        id="primary-navigation"
-        className={`${styles.btn} ${isOpen ? styles.active : ""}`}
-      >
-        {logoutError && <p role="alert">{logoutError}</p>}
-        <NavLink to="/" end onClick={closeMenu}>
-          CALENDAR
-        </NavLink>
-        <NavLink to="/roster" onClick={closeMenu}>
-          ROSTER
-        </NavLink>
-        <NavLink to="/champions" onClick={closeMenu}>
-          CHAMPIONS
+    <header className={styles.header}>
+      <nav className={styles.navbar} aria-label="Main navigation">
+        <NavLink to="/" end className={styles.brandLink} onClick={closeMenu}>
+          <img
+            src="/wwe_universe.png"
+            alt="WWE Universe logo"
+            width="140"
+            className={styles.logo}
+          />
         </NavLink>
 
-        {user && (
-          <button
-            type="button"
-            onClick={handleLogout}
-            className={styles.logoutBtn}
-          >
-            LOG OUT
-          </button>
-        )}
-      </div>
-    </nav>
+        <button
+          type="button"
+          className={styles.menuToggle}
+          onClick={() => setIsOpen((open) => !open)}
+          aria-label={isOpen ? "Close menu" : "Open menu"}
+          aria-expanded={isOpen}
+          aria-controls="primary-navigation"
+        >
+          {isOpen ? "✕" : "☰"}
+        </button>
+
+        <div
+          id="primary-navigation"
+          className={`${styles.navGroup} ${isOpen ? styles.active : ""}`}
+        >
+          {logoutError && (
+            <p role="alert" className={styles.logoutError}>
+              {logoutError}
+            </p>
+          )}
+          <div className={styles.links}>
+            <NavLink to="/" end onClick={closeMenu}>
+              CALENDAR
+            </NavLink>
+            <NavLink to="/roster" onClick={closeMenu}>
+              ROSTER
+            </NavLink>
+            <NavLink to="/champions" onClick={closeMenu}>
+              CHAMPIONS
+            </NavLink>
+          </div>
+
+          {user && (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className={styles.logoutBtn}
+            >
+              LOG OUT
+            </button>
+          )}
+        </div>
+      </nav>
+    </header>
   );
 }

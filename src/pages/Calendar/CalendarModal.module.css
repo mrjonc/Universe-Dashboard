@@ -1,7 +1,8 @@
 .modalOverlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.75);
+  background-color: rgba(5, 4, 5, 0.78);
+  backdrop-filter: blur(5px);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -10,25 +11,25 @@
 }
 
 .modalContent {
-  background-color: rgb(56, 53, 53);
-  color: #ffffff;
+  background: linear-gradient(160deg, #211c1e, #151213);
+  color: var(--text-primary);
   padding: 1.5rem;
-  border-radius: 0.5rem;
-  width: 90%;
-  max-width: 550px;
-  max-height: 85vh;
+  border-radius: 14px;
+  width: 92%;
+  max-width: 600px;
+  max-height: 88vh;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.8rem;
-  border: 1px solid #444;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+  gap: 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.75);
 }
 
 .modalContent form {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.65rem;
 }
 
 .modalContent h3,
@@ -38,13 +39,60 @@
   color: #ffffff;
 }
 
+.modalContent h3 {
+  font-size: 1.25rem;
+  letter-spacing: 0.02em;
+}
+
+.modalContent h4 {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  letter-spacing: 0.08em;
+}
+
+.viewHeader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+}
+
 .centeredHeading {
   display: flex;
   justify-content: center;
 }
 
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.statusCompleted {
+  background-color: rgba(22, 163, 74, 0.2);
+  border: 1px solid #22c55e;
+  color: #86efac;
+}
+
+.statusBooked {
+  background-color: rgba(37, 99, 235, 0.2);
+  border: 1px solid #3b82f6;
+  color: #93c5fd;
+}
+
+.statusPending {
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid #666;
+  color: #d4d4d4;
+}
+
 .entriesList {
-  margin-top: 5px;
+  margin-top: 6px;
   padding-left: 20px;
 }
 
@@ -56,58 +104,144 @@
 .modalContent input,
 .modalContent select,
 .modalContent textarea {
-  background-color: #2a2a2a;
+  background-color: var(--bg-input);
   color: #ffffff;
-  border: 1px solid #444;
-  border-radius: 0.25rem;
-  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  padding: 0.5rem 0.7rem;
   width: 100%;
   font-family: inherit;
   font-size: 0.9rem;
   outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .modalContent input:focus,
 .modalContent select:focus,
 .modalContent textarea:focus {
-  border-color: #d7182a;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(229, 25, 45, 0.18);
 }
 
 .modalActions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 1rem;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
 }
 
 .modalFooterActions {
-  margin-top: 20px;
-  gap: 10px;
+  margin-top: 1rem;
+  gap: 0.65rem;
+}
+
+.stickyFooter {
+  position: sticky;
+  bottom: -1.5rem;
+  margin: 0.5rem -1.5rem -1.5rem;
+  padding: 0.95rem 1.5rem;
+  background: rgba(21, 18, 19, 0.95);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.splitFooter {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.footerRightGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
 }
 
 .modalActions button {
-  background-color: #d7182a;
-  color: white;
+  background: linear-gradient(135deg, var(--accent), #be1222);
+  color: #fff;
   border: none;
-  border-radius: 0.25rem;
+  border-radius: 8px;
   cursor: pointer;
-  padding: 0.6rem 1rem;
-  font-weight: bold;
-  transition: background-color 0.3s ease;
+  padding: 0.6rem 1.15rem;
+  font-weight: 700;
+  font-size: 0.88rem;
 }
 
-.modalActions button:hover {
-  background-color: rgb(19, 13, 13);
+.modalActions button:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--accent-hover), var(--accent));
+  transform: translateY(-1px);
+}
+
+.modalActions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btnPrimary {
+  background: linear-gradient(135deg, var(--accent), #be1222) !important;
+  box-shadow: 0 4px 12px var(--accent-glow);
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--accent-hover), var(--accent)) !important;
+}
+
+.btnView {
+  background: linear-gradient(135deg, var(--secondary), #1d4ed8) !important;
+}
+
+.btnView:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--secondary-hover), var(--secondary)) !important;
+}
+
+.btnFinish {
+  background: linear-gradient(135deg, var(--success), #15803d) !important;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+}
+
+.btnFinish:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--success-hover), var(--success)) !important;
+}
+
+.btnReopen {
+  background: linear-gradient(135deg, var(--warning), #b45309) !important;
+}
+
+.btnReopen:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--warning-hover), var(--warning)) !important;
+}
+
+.btnCancel {
+  background: transparent !important;
+  border: 1px solid var(--border-strong) !important;
+  color: var(--text-secondary) !important;
+}
+
+.btnCancel:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #fff !important;
+}
+
+.secondaryActionBtn {
+  background: #2f2a2d !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: #fff !important;
+}
+
+.secondaryActionBtn:hover:not(:disabled) {
+  background: #3f393d !important;
 }
 
 .matchBox {
-  border: 1px solid #444;
-  background-color: #2a2a2a;
-  padding: 0.75rem;
-  border-radius: 0.3rem;
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.03);
+  padding: 0.9rem;
+  border-radius: 10px;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.55rem;
 }
 
 .cardItemHeader,
@@ -115,7 +249,7 @@
 .insertCardActions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
 .cardItemHeader {
@@ -125,59 +259,180 @@
 
 .cardItemHeader h5 {
   margin: 0;
+  font-size: 0.98rem;
 }
 
 .cardItemControls button,
 .insertCardActions button {
-  padding: 0.35rem 0.55rem;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 6px;
 }
 
 .cardItemControls button:disabled {
   cursor: not-allowed;
-  opacity: 0.45;
+  opacity: 0.4;
+}
+
+.controlMoveBtn {
+  background: #2e292b !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: #e5e5e5 !important;
+}
+
+.controlMoveBtn:hover:not(:disabled) {
+  background: #3f393c !important;
+}
+
+.controlDeleteBtn {
+  background: rgba(220, 38, 38, 0.14) !important;
+  border: 1px solid rgba(239, 68, 68, 0.4) !important;
+  color: #fca5a5 !important;
+}
+
+.controlDeleteBtn:hover:not(:disabled) {
+  background: #dc2626 !important;
+  border-color: #dc2626 !important;
+  color: #fff !important;
 }
 
 .insertCardActions {
   justify-content: center;
   flex-wrap: wrap;
-  margin: -0.15rem 0 0.75rem;
+  margin: -0.15rem 0 0.55rem;
 }
 
 .insertCardActions button {
-  background: #333;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.insertCardActions button:hover {
+  background: rgba(229, 25, 45, 0.15);
+  border-color: rgba(229, 25, 45, 0.5);
+  color: #fff;
 }
 
 .matchTeams {
   display: flex;
   align-items: stretch;
   gap: 0.75rem;
-  margin-top: 0.5rem;
+  margin-top: 0.35rem;
   flex-wrap: wrap;
 }
 
 .matchTeam {
   flex: 1;
-  min-width: 150px;
-  padding: 0.5rem;
-  border-radius: 4px;
-  background: #222;
+  min-width: 175px;
+  padding: 0.65rem;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
 }
 
 .matchTeam .desktopWrestlerSelect,
 .matchTeam .mobileWrestlerInput {
-  margin-top: 0.4rem;
+  margin-top: 0.1rem;
+}
+
+.managersSection {
+  margin-top: 0.35rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.managerRow {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.managerRow input {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+
+.removeManagerBtn {
+  background: rgba(220, 38, 38, 0.15) !important;
+  border: 1px solid rgba(239, 68, 68, 0.35) !important;
+  color: #fca5a5 !important;
+  padding: 0.28rem 0.55rem !important;
+  font-size: 0.88rem;
+  line-height: 1;
+}
+
+.removeManagerBtn:hover {
+  background: #dc2626 !important;
+  color: #fff !important;
+}
+
+.addManagerBtn {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px dashed rgba(255, 255, 255, 0.22) !important;
+  color: var(--text-secondary) !important;
+  font-size: 0.78rem;
+  padding: 0.32rem 0.55rem !important;
+}
+
+.addManagerBtn:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #fff !important;
+}
+
+.winnerField {
+  margin-top: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.winnerBanner {
+  margin: 0.2rem 0 0;
+  padding: 0.45rem 0.7rem;
+  border-left: 3px solid #22c55e;
+  background-color: rgba(22, 163, 74, 0.16);
+  border-radius: 6px;
+  color: #dcfce7;
+  font-size: 0.9rem;
+}
+
+.quickWinnerRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+
+.quickWinnerRow label {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .versus {
   align-self: center;
-  font-weight: bold;
+  font-weight: 800;
+  color: var(--accent);
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
 }
 
 .rumbleParticipants {
-  margin-top: 0.6rem;
-  padding: 0.6rem;
-  border-radius: 4px;
-  background: #222;
+  margin-top: 0.5rem;
+  padding: 0.65rem;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .rumbleGrid {
@@ -196,6 +451,7 @@
 
 .rumbleEntry > span {
   font-size: 0.75rem;
+  color: var(--text-secondary);
 }
 
 .rumbleEntry > :last-child {
@@ -204,28 +460,86 @@
 }
 
 .matchBox button {
-  padding: 0.4rem 0.8rem;
-  color: white;
-  background-color: #d7182a;
-  border: none;
-  border-radius: 0.25rem;
+  padding: 0.42rem 0.8rem;
+  color: #fff;
+  background: #2f2a2d;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
   cursor: pointer;
-  transition: background-color 0.3s ease;
 }
 
-.matchBox button:hover {
-  background-color: rgb(19, 13, 13);
+.matchBox button:hover:not(:disabled) {
+  background: #3f393d;
 }
 
-.btnCancel {
-  background-color: gray !important;
+/* Multi-show day modal */
+.dayShowsList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
 
-.btnCancel:hover {
-  background-color: rgb(105, 103, 103) !important;
+.dayShowCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.85rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.dayShowInfo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.dayShowLogo {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.dayShowMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.dayShowActions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.dayShowActions button {
+  padding: 0.42rem 0.8rem;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.82rem;
 }
 
 @media (max-width: 600px) {
+  .modalContent {
+    padding: 1.15rem;
+  }
+
+  .stickyFooter {
+    bottom: -1.15rem;
+    margin: 0.5rem -1.15rem -1.15rem;
+    padding: 0.85rem 1.15rem;
+  }
+
   .desktopWrestlerSelect {
     display: none;
   }
@@ -246,7 +560,7 @@
   .cardItemControls button,
   .insertCardActions button {
     flex: 1 1 auto;
-    min-height: 2.5rem;
+    min-height: 2.35rem;
   }
 
   .matchTeam {
@@ -260,5 +574,10 @@
 
   .rumbleGrid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quickWinnerRow {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

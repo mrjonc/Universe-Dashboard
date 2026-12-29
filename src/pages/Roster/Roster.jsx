@@ -242,32 +242,34 @@ export default function Roster() {
       <h1 className={styles.title}>ROSTER</h1>
       {loadError && <p role="alert">{loadError}</p>}
 
-      <div
-        className={styles.tabsContainer}
-        role="group"
-        aria-label="Roster type"
-      >
-        <button
-          type="button"
-          aria-pressed={activeTab === "superstars"}
-          onClick={() => setActiveTab("superstars")}
-          className={`${styles.tabButton} ${
-            activeTab === "superstars" ? styles.tabButtonActive : ""
-          }`}
+      <div className={styles.controlsBar}>
+        <div
+          className={styles.tabsContainer}
+          role="group"
+          aria-label="Roster type"
         >
-          SUPERSTARS
-        </button>
+          <button
+            type="button"
+            aria-pressed={activeTab === "superstars"}
+            onClick={() => setActiveTab("superstars")}
+            className={`${styles.tabButton} ${
+              activeTab === "superstars" ? styles.tabButtonActive : ""
+            }`}
+          >
+            SUPERSTARS
+          </button>
 
-        <button
-          type="button"
-          aria-pressed={activeTab === "tagteams"}
-          onClick={() => setActiveTab("tagteams")}
-          className={`${styles.tabButton} ${
-            activeTab === "tagteams" ? styles.tabButtonActive : ""
-          }`}
-        >
-          TAG TEAMS
-        </button>
+          <button
+            type="button"
+            aria-pressed={activeTab === "tagteams"}
+            onClick={() => setActiveTab("tagteams")}
+            className={`${styles.tabButton} ${
+              activeTab === "tagteams" ? styles.tabButtonActive : ""
+            }`}
+          >
+            TAG TEAMS
+          </button>
+        </div>
 
         <button
           type="button"
@@ -279,7 +281,7 @@ export default function Roster() {
           }}
           className={styles.addButton}
         >
-          +
+          + Add new
         </button>
       </div>
 

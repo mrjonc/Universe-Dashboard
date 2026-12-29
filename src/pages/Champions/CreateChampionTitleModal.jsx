@@ -90,10 +90,19 @@ export default function CreateChampionTitleModal({
 
         {errorMessage && <p role="alert">{errorMessage}</p>}
         <div className={styles.titleModalActions}>
-          <button type="button" onClick={onClose} disabled={saving}>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className={styles.changeCancelButton}
+          >
             Cancel
           </button>
-          <button type="submit" disabled={saving || !brands.length}>
+          <button
+            type="submit"
+            disabled={saving || !brands.length}
+            className={styles.primaryModalButton}
+          >
             {saving ? "Creating..." : "Create title"}
           </button>
         </div>

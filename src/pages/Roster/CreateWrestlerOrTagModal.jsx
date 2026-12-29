@@ -288,19 +288,19 @@ export default function CreateWrestlerOrTagModal({
 
         <div className={styles.actionButtons}>
           <button
-            type="submit"
-            disabled={loading}
-            className={styles.submitButton}
-          >
-            {loading ? "Saving..." : isEditing ? "Update" : "Create"}
-          </button>
-          <button
             type="button"
             onClick={onClose}
             disabled={loading}
             className={styles.cancelButton}
           >
             Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={loading}
+            className={styles.submitButton}
+          >
+            {loading ? "Saving..." : isEditing ? "Update" : "Create"}
           </button>
         </div>
       </form>
